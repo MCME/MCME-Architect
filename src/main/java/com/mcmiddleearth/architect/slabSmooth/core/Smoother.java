@@ -98,6 +98,8 @@ public final class Smoother {
         final Table table;
         final int height, length, width, cols;
         final Table.Kind[] kinds;
+        private final int[] vineSides; // per palette entry: the sides a vine is on (Vines.sides)
+        private final int[] blocks;
         final byte[] cat;
         final short[] mat;
         final int[] s;         // y of the surface cell, -1 = no ground
@@ -119,9 +121,12 @@ public final class Smoother {
             if (blocks.length != n) {
                 throw new IllegalArgumentException("blocks has " + blocks.length + " entries, expected " + n);
             }
+            this.blocks = blocks;
             kinds = new Table.Kind[palette.size()];
+            vineSides = new int[kinds.length];
             for (int i = 0; i < kinds.length; i++) {
                 kinds[i] = table.kind(palette.get(i));
+                vineSides[i] = Vines.sides(palette.get(i));
             }
             cat = new byte[n];
             mat = new short[n];
@@ -205,14 +210,17 @@ public final class Smoother {
         }
 
         /**
-         * Whether block i is a loose plant: a plant that stands on nothing, such as a vine. Going down from it through
-         * plants, the first other block is air. Nothing is read below a selection, so a plant on the lowest layer is
-         * mostly grass: plants that reach the bottom of the area are loose only when their column, above and below
-         * block i, is 3 or more blocks high.
+         * Whether block i is a loose plant: a plant that stands on nothing. A vine always is, also where it reaches the
+         * ground. Any other plant is when, going down from it through plants, the first other block is air. Nothing is
+         * read below a selection, so such a plant on the lowest layer is mostly grass: plants that reach the bottom of
+         * the area are loose only when their column, above and below block i, is 3 or more blocks high.
          */
         boolean loosePlant(int i) {
             if (cat[i] != DECOR) {
                 return false;
+            }
+            if (vineSides[blocks[i]] != Vines.NO_VINE) {
+                return true;
             }
             for (int j = i - cols; j >= 0; j -= cols) {
                 if (cat[j] != DECOR) {
@@ -226,11 +234,17 @@ public final class Smoother {
             return high >= 3;
         }
 
-        /** Whether a loose plant is east, west, south or north of the block at height y in column (z, x). */
+        /** Whether a loose plant is on the east, west, south or north side of the block at height y in column (z, x). */
         private boolean looseBeside(int y, int z, int x) {
             int i = block(y, z * width + x);
-            return x > 0 && loosePlant(i - 1) || x + 1 < width && loosePlant(i + 1)
-                    || z > 0 && loosePlant(i - width) || z + 1 < length && loosePlant(i + width);
+            return x > 0 && loosePlantOn(i - 1, Vines.EAST) || x + 1 < width && loosePlantOn(i + 1, Vines.WEST)
+                    || z > 0 && loosePlantOn(i - width, Vines.SOUTH)
+                    || z + 1 < length && loosePlantOn(i + width, Vines.NORTH);
+        }
+
+        /** Whether block i is a loose plant that is on the block to its given side; any but a vine is on every side. */
+        private boolean loosePlantOn(int i, int side) {
+            return loosePlant(i) && Vines.on(vineSides[blocks[i]], side);
         }
     }
 

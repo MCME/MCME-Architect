@@ -2268,21 +2268,24 @@ smoothing](#permissions-for-smoothing)).
   not as built: they are smoothed like the terrain, and do not keep the block under them as it is. Something fixed to
   the side of a terrain block, such as a ladder or a sign, is not protected this way: part of that side can still be
   cut away.
-- **Vines and other hanging plants keep the blocks they hang from.** A hanging plant is one that hangs in the air, such
-  as a vine on a cliff or weeping vines under an overhang. To tell, go down from the plant through the plant blocks
-  under it. If you reach air, it hangs. If you reach the ground, water or any other block, it stands, as grass does,
-  and the blocks beside it are smoothed as usual. A vine that hangs down past what smoothing reads (5 blocks below your
-  selection or brush at the default settings) hangs too. With `surfaces top` nothing below a selection is read, so a
-  plant on its lowest layer is often just grass. There it hangs only if at least 3 blocks of it are read.
+- **Vines and other hanging plants keep the blocks they hang from.** A vine always hangs, also where it reaches the
+  ground. Any other plant hangs when it ends in the air, such as weeping vines under an overhang. To tell, go down from
+  the plant through the plant blocks under it. If you reach air, it hangs. If you reach the ground, water or any other
+  block, it stands, as grass does, and the blocks beside it are smoothed as usual. A plant that hangs down past what
+  smoothing reads (5 blocks below your selection or brush at the default settings) hangs too. With `surfaces top`
+  nothing below a selection is read, so a plant on its lowest layer is often just grass. There a plant that isn't a vine
+  hangs only if at least 3 blocks of it are read.
 
   Around a hanging plant:
-  - The blocks beside it keep their shape. The block above it keeps its bottom, and only its top can be smoothed.
+  - The blocks beside it keep their shape. Of a vine, only the blocks it is on count. The block above it keeps its bottom, and only its top can be smoothed.
     Where a top is cut, the block under that top can take the top's material, so the ground keeps its colour. Its
     shape stays.
   - No slab or stair goes into the air under it.
   - The one exception is the face the plant is on. There `plants` decides. With `plants keep` the block stays. With
     `plants remove` the block is smoothed and the plant goes. The plant block right above it goes too, and so do the
-    plants that hang below it, down to one that is attached to a block of its own.
+    plants that hang below it, down to one that is attached to a block of its own. A vine is attached only to a full
+    side, as in the game, so a slab beside it doesn't hold it. On a cliff full of vines most of them can go, as the rock
+    behind them is smoothed. Use `plants keep` where the vines matter more than the rock behind them.
 
   So a hanging plant stays where the block it hangs on is not smoothed, and where you set `plants keep`. It also stays
   where its block only becomes a full block. If part of what would go is outside your selection or brush, the plant

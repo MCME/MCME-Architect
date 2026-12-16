@@ -27,9 +27,9 @@ import static com.mcmiddleearth.architect.slabSmooth.core.Table.TERRAIN;
  * <p>Every surface block belongs to one direction: the one it faces most (from the blurred terrain), among the
  * directions its material has pieces for, with tops preferred on 45 degree slopes. A block with something built on
  * it belongs to none ({@link #owners}). One with something built under it, or with a plant on it, belongs to no wall:
- * the tops keep the first one's bottom whole, and apply the plants option to the second. A loose plant, one that hangs
- * like a vine, keeps the blocks it hangs from: only the pass that faces it may change them, except that the tops may
- * still smooth the top of the block it hangs under, keeping that block's bottom whole. Grass has only a slab, so a
+ * the tops keep the first one's bottom whole, and apply the plants option to the second. A loose plant, a vine or one
+ * that hangs like it, keeps the blocks it hangs from: only the pass that faces it may change them, except that the
+ * tops may still smooth the top of the block it hangs under, keeping that block's bottom whole. Grass has only a slab, so a
  * wall that takes a grass block (at a cliff edge, or on a face steeper than 45 degrees) can only cut its top half
  * away or put a slab beside it. The directions run one after another, tops first, each on the result of the last.
  *
@@ -46,6 +46,9 @@ public final class Directional {
     private static final int[] ORDER = {UP, EAST, WEST, SOUTH, NORTH, DOWN};
     private static final String[] NAMES = {"tops", "undersides", "east walls", "west walls", "south walls", "north walls"};
     private static final double TOP_PREFERENCE = 0.1;
+
+    /** Per wall direction: the side on which a plant in front of that wall has the wall. */
+    private static final int[] PLANT_SIDE = {0, 0, Vines.WEST, Vines.EAST, Vines.NORTH, Vines.SOUTH};
 
     static final int NONE = Smoother.NONE, FIXED = Smoother.FIXED, FREE = Smoother.FREE;
     static final byte ADD_NONE = 0, ADD_SLAB = 1, ADD_ANY = 2;
@@ -87,6 +90,8 @@ public final class Directional {
         final int h, l, w, n;
         final List<String> palette;
         final List<Table.Kind3> kinds = new ArrayList<>();
+        /** Per palette entry: the sides a vine is on ({@link Vines#sides}). */
+        private final List<Integer> vineSides = new ArrayList<>();
         final Map<String, Integer> index = new HashMap<>();
         final Table table;
         /** Scratch for support(): made at the first call, then reused. Never returned. */
@@ -104,6 +109,7 @@ public final class Directional {
             this.table = table;
             for (int i = 0; i < this.palette.size(); i++) {
                 kinds.add(table.kind3(this.palette.get(i)));
+                vineSides.add(Vines.sides(this.palette.get(i)));
                 index.putIfAbsent(this.palette.get(i), i);
             }
         }
@@ -112,6 +118,7 @@ public final class Directional {
             return index.computeIfAbsent(state, s -> {
                 palette.add(s);
                 kinds.add(table.kind3(s));
+                vineSides.add(Vines.sides(s));
                 return palette.size() - 1;
             });
         }
@@ -146,14 +153,17 @@ public final class Directional {
         }
 
         /**
-         * Whether block i is a loose plant: a plant that stands on nothing, such as a vine. Going down from it through
-         * plants, the first other block is air, or there is none: the plants reach the bottom of the area. A brush or
-         * a selection reads at least two layers below what may change, so such plants beside a block that may change
-         * are taller than an ordinary plant.
+         * Whether block i is a loose plant: a plant that stands on nothing. A vine always is, also where it reaches the
+         * ground. Any other plant is when, going down from it through plants, the first other block is air, or there is
+         * none: the plants reach the bottom of the area. A brush or a selection reads at least two layers below what
+         * may change, so such plants beside a block that may change are taller than an ordinary plant.
          */
         boolean loosePlant(int i) {
             if (!plant(i)) {
                 return false;
+            }
+            if (vineSides.get(blocks[i]) != Vines.NO_VINE) {
+                return true;
             }
             for (int j = i - w * l; j >= 0; j -= w * l) {
                 if (!plant(j)) {
@@ -176,20 +186,33 @@ public final class Directional {
         }
 
         /**
-         * Whether plant block i holds on to one of its four sides: a block that was neither air nor a plant before
-         * this smoothing, and still isn't. A piece this smoothing put into the air beside it doesn't hold it: the plant
-         * would be left hanging from nothing. Run in tiles, a piece that an earlier tile put there counts as there
-         * before.
+         * Whether plant block i holds on to one of its four sides, for a vine one of those it is on: a block that was
+         * neither air nor a plant before this smoothing, and still isn't. A piece this smoothing put into the air beside
+         * it doesn't hold it: the plant would be left hanging from nothing. Run in tiles, a piece that an earlier tile
+         * put there counts as there before. A piece holds a vine only where it fills the side the vine is on, as in the
+         * game: beside a slab that an earlier smoothing put there, the vine would hang half a block from anything.
          */
         private boolean heldBeside(int i) {
-            int x = i % w, z = (i / w) % l;
-            return x > 0 && holds(i - 1) || x + 1 < w && holds(i + 1)
-                    || z > 0 && holds(i - w) || z + 1 < l && holds(i + w);
+            int x = i % w, z = (i / w) % l, vine = vineSides.get(blocks[i]);
+            return x > 0 && holds(i - 1, vine, Vines.WEST) || x + 1 < w && holds(i + 1, vine, Vines.EAST)
+                    || z > 0 && holds(i - w, vine, Vines.NORTH) || z + 1 < l && holds(i + w, vine, Vines.SOUTH);
         }
 
-        private boolean holds(int i) {
+        private boolean holds(int i, int vine, int side) {
             int before = kinds.get(original[i]).category();
-            return !free(i) && before != AIR && before != DECOR;
+            if (!Vines.on(vine, side) || free(i) || before == AIR || before == DECOR) {
+                return false;
+            }
+            int facing = Vines.facing(side);
+            return vine == Vines.NO_VINE || kind(i).category() != PIECE || (kind(i).mask() & facing) == facing;
+        }
+
+        /**
+         * Whether block i is a loose plant that is on the block to its given side. Any loose plant but a vine counts as
+         * on all the blocks beside it, as its state doesn't tell.
+         */
+        boolean loosePlantOn(int i, int side) {
+            return loosePlant(i) && Vines.on(vineSides.get(blocks[i]), side);
         }
 
         /**
@@ -392,14 +415,14 @@ public final class Directional {
      * wall or underside pass applies it to a plant in the cell in front of the face it shapes. Above the area there is
      * no plant.
      *
-     * <p>A loose plant stands on nothing, as a vine does: going down from it through plants, the first other block is
+     * <p>A loose plant stands on nothing: it is a vine, or going down from it through plants, the first other block is
      * air, or the plants reach the bottom of the area ({@link World#loosePlant}). It holds on to the blocks over it and
      * beside it. A block with a loose plant under it belongs to no wall pass, as with something built under it. A
      * block with a loose plant beside it belongs only to the wall pass that faces the plant, and with loose plants on
      * two or more sides to none. The facing pass applies the plants option: with plants keep it leaves the block
      * alone, and with plants remove, where it changes the block, it takes the plant and the plants that hang from it.
      * No pass puts a piece into the air under a hanging plant, so a loose plant stays loose through every pass. A
-     * plant that ends on anything other than air, such as the ground or water, isn't loose.
+     * plant other than a vine that ends on anything other than air, such as the ground or water, isn't loose.
      */
     static byte[] owners(World world, Options opts) {
         int h = world.h, l = world.l, w = world.w, n = world.n;
@@ -456,12 +479,13 @@ public final class Directional {
                     boolean builtBelow = y > 0 && world.built(world.at(x, y - 1, z));
                     boolean plantOn = y + 1 < h && world.plant(world.at(x, y + 1, z));
                     boolean looseUnder = y > 0 && world.loosePlant(world.at(x, y - 1, z));
-                    // The wall facing a loose plant beside the block is the only one that may change it.
+                    // The wall facing a loose plant on the block's side is the only one that may change it.
                     int facingPlant = -1, loosePlants = 0;
                     for (int dir = EAST; dir <= NORTH; dir++) {
                         int wd = frames[dir].worldDirection();
                         int nx = x + Octants.DX[wd], nz = z + Octants.DZ[wd];
-                        if (nx >= 0 && nx < w && nz >= 0 && nz < l && world.loosePlant(world.at(nx, y, nz))) {
+                        if (nx >= 0 && nx < w && nz >= 0 && nz < l
+                                && world.loosePlantOn(world.at(nx, y, nz), PLANT_SIDE[dir])) {
                             facingPlant = dir;
                             loosePlants++;
                         }
