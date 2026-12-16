@@ -3726,12 +3726,6 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   Cause: the item in the hand is WorldEdit's wand (or, in the same message, its navigation wand or far wand), as set
   in WorldEdit's configuration, or as your WorldEdit session has it since `/tool selwand`, `/tool navwand` or
   `/tool farwand`. Fix: hold another item, such as a feather.
-- **`WorldEdit isn't ready for that item yet; try /sls brush again.`** Cause: on FastAsyncWorldEdit, `/sls brush` came
-  before WorldEdit had set up your session, for example as the first thing you did after a restart. Nothing was bound.
-  Fix: run `/sls brush` again.
-- **Your selection wand does nothing after `WorldEdit isn't ready for that item yet; try /sls brush again.`** Cause: on
-  FastAsyncWorldEdit, that answer can leave your selection wand unbound. Fix: run `//wand` once. Rejoining or changing
-  your game mode also fixes it.
 - **`The radius must be a number from 1 to 12.`** Cause: the radius is outside `brush.maxRadius`. A larger `//size`
   is cut to that limit at every click without a message.
 - **`With surfaces top, select a box, polygon or cylinder.`** Cause: a selection of another shape with `surfaces top`.

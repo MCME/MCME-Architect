@@ -28,16 +28,15 @@ interface SmoothWorldEdit {
 
     /**
      * "WorldEdit wand" or "WorldEdit navigation wand" if item is the one WorldEdit's configuration names as that, else
-     * null. The brush is bound to neither wand. On FAWE, binding it to the selection wand's item fails: getBrushTool
-     * asks the wand whether a player it doesn't have may use it. Binding it to the navigation wand there, or to
-     * either wand on plain WorldEdit, would replace that wand; refusing those is a choice, so a builder keeps them.
+     * null. The brush is bound to neither wand: binding it would replace that wand, and refusing is a choice, so a
+     * builder keeps their wands.
      */
     String wandName(Material item);
 
     /**
      * "WorldEdit wand", "WorldEdit navigation wand" or "WorldEdit far wand" if the player's session has that wand on
      * item, else null. A player can move a wand to any item (/tool selwand, /tool navwand, /tool farwand), so this asks
-     * the session, without a player, which can't fail as binding can.
+     * the session, without a player.
      */
     String boundWand(Player player, Material item);
 
