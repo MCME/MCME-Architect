@@ -446,7 +446,7 @@ class DirectionalTest {
         assertAll(
                 () -> assertTrue(cutLips > 0, "the west walls cut the lip"),
                 () -> assertEquals(List.of(), wrong, "the plant column, top down, where the lip was cut"),
-                () -> assertEquals(cutLips, totals.plantsRemoved, "plants removed, counted per block changed"));
+                () -> assertEquals(3 * cutLips, totals.result(world).report().plantsRemoved(), "plant blocks reported"));
     }
 
     /**

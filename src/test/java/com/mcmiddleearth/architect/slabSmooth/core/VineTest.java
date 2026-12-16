@@ -50,7 +50,7 @@ class VineTest {
     void noVineThatReachesTheGroundLosesItsHold() {
         Options remove = new Options(), keep = new Options();
         keep.set("plants", "keep");
-        List<String> loose = new ArrayList<>(), gone = new ArrayList<>();
+        List<String> loose = new ArrayList<>(), gone = new ArrayList<>(), counts = new ArrayList<>();
         Map<String, Integer> taken = new LinkedHashMap<>(), left = new LinkedHashMap<>(), changed = new LinkedHashMap<>();
         for (long seed = 1; seed <= 4; seed++) {
             int[] before = cliffs(seed);
@@ -64,6 +64,9 @@ class VineTest {
                     withoutHold(once.blocks(), once.palette(), twice.blocks(), twice.palette())
                             .forEach(v -> loose.add(label + ", second time: " + v));
                     int had = vines(before, PALETTE), has = vines(once.blocks(), once.palette());
+                    if (once.report().plantsRemoved() != had - has) {
+                        counts.add(label + ": " + (had - has) + " went, " + once.report().plantsRemoved() + " reported");
+                    }
                     taken.merge(path, had - has, Integer::sum);
                     left.merge(path, has, Integer::sum);
                     changed.merge(path, once.report().changedColumns(), Integer::sum);
@@ -78,6 +81,7 @@ class VineTest {
                 () -> assertTrue(taken.get("directional, plants remove") > 0, "vines were taken: " + taken),
                 () -> assertTrue(left.values().stream().allMatch(n -> n > 0), "vines were left in every path: " + left),
                 () -> assertEquals(List.of(), gone, "plants keep: vines that went"),
+                () -> assertEquals(List.of(), counts, "the report counts every vine block that went"),
                 () -> assertTrue(loose.isEmpty(), loose.size() + " vine blocks without a hold, such as "
                         + loose.subList(0, Math.min(8, loose.size()))));
     }

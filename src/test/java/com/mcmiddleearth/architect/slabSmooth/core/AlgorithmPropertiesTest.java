@@ -99,6 +99,29 @@ class AlgorithmPropertiesTest {
         assertTrue(broken.isEmpty(), broken.size() + " plant halves changed, such as " + first(broken));
     }
 
+    /** The report counts every plant block that went, the upper block of a tall plant included, in every path. */
+    @Test
+    void theReportCountsEveryPlantBlockThatWent() throws IOException {
+        List<String> wrong = new ArrayList<>();
+        int gone = 0;
+        for (String name : GoldenScenes.NAMES) {
+            GoldenScenes.Scene s = withTallPoppiesOnGrass(GoldenScenes.scene(name));
+            int poppy = s.palette().indexOf(POPPY);
+            for (String mode : List.of("directional", "tiles", "top")) {
+                Smoother.Result r = run(s, mode, new Options(), null);
+                int went = changes(s, r, i -> s.blocks()[i] == poppy, "").size();
+                gone += went;
+                if (went != r.report().plantsRemoved()) {
+                    wrong.add(s.name() + "/" + mode + ": " + went + " went, " + r.report().plantsRemoved() + " reported");
+                }
+            }
+        }
+        int goneCount = gone;
+        assertAll(
+                () -> assertTrue(goneCount > 0, "plants went"),
+                () -> assertEquals(List.of(), wrong));
+    }
+
     /**
      * Plants follow the plants option in every path. On each golden scene with a poppy on every block of grass with
      * air above it: with plants remove, no poppy is left on ground that changed; with plants keep, no ground under a
@@ -566,6 +589,19 @@ class AlgorithmPropertiesTest {
             }
         }
         return new GoldenScenes.Scene(s.name() + "+poppies", s.height(), s.length(), s.width(), palette, blocks);
+    }
+
+    /** That scene with a second poppy on each poppy that has air above it: plants two blocks tall. */
+    private static GoldenScenes.Scene withTallPoppiesOnGrass(GoldenScenes.Scene scene) {
+        GoldenScenes.Scene s = withPoppiesOnGrass(scene);
+        int[] blocks = s.blocks().clone();
+        int cols = s.length() * s.width(), poppy = s.palette().indexOf(POPPY);
+        for (int i = 0; i + cols < blocks.length; i++) {
+            if (s.blocks()[i] == poppy && AIR.equals(s.palette().get(s.blocks()[i + cols]))) {
+                blocks[i + cols] = poppy;
+            }
+        }
+        return new GoldenScenes.Scene(s.name() + ", tall", s.height(), s.length(), s.width(), s.palette(), blocks);
     }
 
     /** The blocks of LEFT_ALONE on a quarter of the tops: chests and water on them, logs and waterlogged stairs in

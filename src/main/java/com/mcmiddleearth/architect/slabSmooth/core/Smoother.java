@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.IntUnaryOperator;
 
 import static com.mcmiddleearth.architect.slabSmooth.core.Table.AIR;
 import static com.mcmiddleearth.architect.slabSmooth.core.Table.DECOR;
@@ -62,6 +63,7 @@ public final class Smoother {
     public record Result(int[] blocks, List<String> palette, Report report) {
     }
 
+    /** @param plantsRemoved the plant blocks that went, so a vine of five blocks counts as five */
     public record Report(int columns, int freeColumns, int changedColumns, Map<String, Integer> pieces,
                          int plantsRemoved, double energyBefore, double energyAfter, int sweeps) {
         public int piecesPlaced() {
@@ -624,6 +626,17 @@ public final class Smoother {
 
     // ---------------------------------------------------------------------------------------------------------
 
+    /** How many blocks were a plant before and are something else after; category gives a state's category. */
+    static int plantsGone(int[] before, int[] after, IntUnaryOperator category) {
+        int gone = 0;
+        for (int i = 0; i < before.length; i++) {
+            if (after[i] != before[i] && category.applyAsInt(before[i]) == DECOR) {
+                gone++;
+            }
+        }
+        return gone;
+    }
+
     static Result apply(Terrain t, Problem problem, int[] blocks, List<String> inPalette, Table table) {
         int[] out = blocks.clone();
         List<String> palette = new ArrayList<>(inPalette);
@@ -638,7 +651,7 @@ public final class Smoother {
         int air = stateIndex.applyAsInt("minecraft:air");
         int height = t.height;
         Map<String, Integer> placed = new TreeMap<>();
-        int plantsRemoved = 0, changedColumns = 0;
+        int changedColumns = 0;
         for (int c = 0; c < t.cols; c++) {
             int ch = problem.choice[c];
             if (ch < 0 || ch == problem.currentChoice[c]) {
@@ -673,17 +686,13 @@ public final class Smoother {
                 if (upper.equals(Shapes.AIR)) {
                     if (t.plantAbove[c] && !lower.equals(Shapes.FULL)) {
                         out[above] = air;
-                        plantsRemoved++;
                         if (tallPlant) {
                             out[t.block(s + 2, c)] = air; // the top half of a tall plant
                         }
                     }
                 } else {
-                    if (t.plantAbove[c]) {
-                        plantsRemoved++;
-                        if (tallPlant) {
-                            out[t.block(s + 2, c)] = air;
-                        }
+                    if (t.plantAbove[c] && tallPlant) {
+                        out[t.block(s + 2, c)] = air;
                     }
                     out[above] = stateIndex.applyAsInt(material.state(upper));
                     placed.merge(material.name + " " + upper.kind().id(), 1, Integer::sum);
@@ -695,7 +704,8 @@ public final class Smoother {
             columns += t.status[c] != NONE ? 1 : 0;
             freeColumns += problem.free[c] ? 1 : 0;
         }
-        Report report = new Report(columns, freeColumns, changedColumns, placed, plantsRemoved,
+        int plants = plantsGone(blocks, out, state -> t.kinds[state].category());
+        Report report = new Report(columns, freeColumns, changedColumns, placed, plants,
                 Math.round(problem.energyBefore * 10) / 10.0, Math.round(problem.energyAfter * 10) / 10.0, problem.sweeps);
         return new Result(out, palette, report);
     }

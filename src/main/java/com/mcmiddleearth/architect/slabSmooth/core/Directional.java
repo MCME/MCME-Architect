@@ -576,13 +576,14 @@ public final class Directional {
     // ---------------------------------------------------------------------------------------------------------
 
     static final class Totals {
-        int nodes, free, changed, plantsRemoved, sweeps;
+        int nodes, free, changed, sweeps;
         double before, after;
         final Map<String, Integer> pieces = new TreeMap<>();
 
         Smoother.Result result(World world) {
+            int plants = Smoother.plantsGone(world.original, world.blocks, state -> world.kinds.get(state).category());
             return new Smoother.Result(world.blocks, world.palette, new Smoother.Report(nodes, free, changed, pieces,
-                    plantsRemoved, Math.round(before * 10) / 10.0, Math.round(after * 10) / 10.0, sweeps));
+                    plants, Math.round(before * 10) / 10.0, Math.round(after * 10) / 10.0, sweeps));
         }
     }
 
@@ -1121,7 +1122,7 @@ public final class Directional {
             solve();
             int air = world.state("minecraft:air");
             int[] before = world.blocks.clone();
-            int changedNodes = 0, plantsRemoved = 0;
+            int changedNodes = 0;
             for (int k = 0; k < count; k++) {
                 int ch = choice[k];
                 if (ch < 0 || ch == currentChoice[k]) {
@@ -1170,7 +1171,6 @@ public final class Directional {
                     if (upperMask == 0) {
                         if (plantAbove[k] && lowerMask != Octants.FULL) {
                             world.blocks[above] = air;
-                            plantsRemoved++;
                             if (plantTop >= 0) {
                                 world.blocks[plantTop] = air; // the top half of a tall plant
                             }
@@ -1180,11 +1180,8 @@ public final class Directional {
                         // cell that an earlier node of this pass emptied (the top half of the plant it took) still
                         // counts as a plant here, so the plant above it goes too, and the piece put in its place
                         // never has a hanging plant straight over it: nothing goes under a hanging plant.
-                        if (cat[block(top + 1, c)] == DECOR) {
-                            plantsRemoved++;
-                            if (plantTop >= 0) {
-                                world.blocks[plantTop] = air;
-                            }
+                        if (cat[block(top + 1, c)] == DECOR && plantTop >= 0) {
+                            world.blocks[plantTop] = air;
                         }
                         world.blocks[above] = world.state(material.shapes.get(upperMask));
                         totals.pieces.merge(material.name + " " + Octants.kindName(upperMask), 1, Integer::sum);
@@ -1202,7 +1199,6 @@ public final class Directional {
             totals.nodes += columns;
             totals.free += freeNodes;
             totals.changed += changedNodes;
-            totals.plantsRemoved += plantsRemoved;
             totals.before += energyBefore;
             totals.after += energyAfter;
             totals.sweeps = Math.max(totals.sweeps, sweeps);

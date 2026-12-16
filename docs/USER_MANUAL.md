@@ -2242,11 +2242,12 @@ You do not need `//perf`: the pieces are placed without block updates, so they k
 After `/sls selection`, the reply looks like this:
 
 ```text
-Smoothed 186 of 1204 surfaces, 243 blocks: 88 slabs, 37 stairs, 12 top slabs, 41 vertical slabs, 15 plants removed [Mordor pack] (612 ms). //undo reverts it.
+Smoothed 186 of 1204 surfaces, 243 blocks: 88 slabs, 37 stairs, 12 top slabs, 41 vertical slabs, 15 plant blocks removed [Mordor pack] (612 ms). //undo reverts it.
 ```
 
 It says how many surfaces changed, of those that could, how many blocks that took, which pieces were placed, and which
-pack and how long it took. With `surfaces top` it counts columns instead of surfaces.
+pack and how long it took. A vine of five blocks counts as five plant blocks. With `surfaces top` it counts columns
+instead of surfaces.
 
 If a command answers that you have no permission, ask an admin for the node it needs (see [Permissions for
 smoothing](#permissions-for-smoothing)).
