@@ -4,6 +4,7 @@ import com.fastasyncworldedit.core.internal.exception.FaweException;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.command.tool.BrushTool;
+import com.sk89q.worldedit.command.tool.DistanceWand;
 import com.sk89q.worldedit.command.tool.NavigationWand;
 import com.sk89q.worldedit.command.tool.SelectionWand;
 import com.sk89q.worldedit.command.tool.Tool;
@@ -170,6 +171,7 @@ class WorldEditSmoothingTest {
     void theWandsAreNamedAsTheRefusalNamesThem() {
         assertEquals("WorldEdit wand", WorldEditSmoothing.wandOf(new SelectionWand()));
         assertEquals("WorldEdit navigation wand", WorldEditSmoothing.wandOf(new NavigationWand()));
+        assertEquals("WorldEdit far wand", WorldEditSmoothing.wandOf(new DistanceWand()));
         assertNull(WorldEditSmoothing.wandOf(new BrushTool("worldedit.brush.sphere")));
         assertNull(WorldEditSmoothing.wandOf(null));
     }

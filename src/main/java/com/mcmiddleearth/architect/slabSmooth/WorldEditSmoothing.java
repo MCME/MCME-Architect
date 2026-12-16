@@ -6,6 +6,7 @@ import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.command.tool.BrushTool;
+import com.sk89q.worldedit.command.tool.DistanceWand;
 import com.sk89q.worldedit.command.tool.InvalidToolBindException;
 import com.sk89q.worldedit.command.tool.NavigationWand;
 import com.sk89q.worldedit.command.tool.SelectionWand;
@@ -127,12 +128,18 @@ final class WorldEditSmoothing implements SmoothWorldEdit {
         return wandOf(session.getTool(item));
     }
 
-    /** The name the brush's refusal gives a wand tool, or null for any other tool and for none. */
+    /**
+     * The name the brush's refusal gives a wand tool, or null for any other tool and for none. The far wand is a
+     * BrushTool too, so it is named here, before anything takes a tool for a brush.
+     */
     static String wandOf(Tool tool) {
         if (tool instanceof SelectionWand) {
             return "WorldEdit wand";
         }
-        return tool instanceof NavigationWand ? "WorldEdit navigation wand" : null;
+        if (tool instanceof NavigationWand) {
+            return "WorldEdit navigation wand";
+        }
+        return tool instanceof DistanceWand ? "WorldEdit far wand" : null;
     }
 
     @Override

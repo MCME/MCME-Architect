@@ -35,9 +35,9 @@ interface SmoothWorldEdit {
     String wandName(Material item);
 
     /**
-     * "WorldEdit wand" or "WorldEdit navigation wand" if the player's session has that wand on item, else null. A
-     * player can move a wand to any item (/tool selwand, /tool navwand), so this asks the session, without a player,
-     * which can't fail as binding can.
+     * "WorldEdit wand", "WorldEdit navigation wand" or "WorldEdit far wand" if the player's session has that wand on
+     * item, else null. A player can move a wand to any item (/tool selwand, /tool navwand, /tool farwand), so this asks
+     * the session, without a player, which can't fail as binding can.
      */
     String boundWand(Player player, Material item);
 

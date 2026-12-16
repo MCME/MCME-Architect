@@ -2225,7 +2225,7 @@ world** until an admin switches it on for that world (see [Setting up smoothing]
 
 | | |
 |---|---|
-| `/sls brush 6` | Hold a feather, a bone or any other item that is not a block, and not your WorldEdit wand or navigation wand. Right-click terrain to smooth everything within 6 blocks. |
+| `/sls brush 6` | Hold a feather, a bone or any other item that is not a block, and not your WorldEdit wand, navigation wand or far wand. Right-click terrain to smooth everything within 6 blocks. |
 | `/sls selection` | Smooths your WorldEdit selection (`//wand`). Select the terrain plus a little air above it. |
 | `/sls area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]` | Smooths a box by its corners, in any world, without being there. For trusted staff. |
 | `//undo` | Takes back the last brush click, selection or area. On FastAsyncWorldEdit, undo an area from inside the world it changed. |
@@ -2373,7 +2373,7 @@ The rows from `cost_fill` on are for fine tuning. Leave them alone unless an adm
 |---|---|---|
 | `/sls help` | Lists what you may use. | `architect.slabSmooth` |
 | `/sls selection` | Smooths your WorldEdit selection. | `architect.slabSmooth.selection` |
-| `/sls brush [radius]` | Binds the smoothing brush to the item in your hand, which must not be a block or your WorldEdit wand or navigation wand. Radius 1 to `brush.maxRadius` (12), default 5. WorldEdit checks the node at every click, so taking it away also stops a brush that is already bound. | `architect.slabSmooth.brush` |
+| `/sls brush [radius]` | Binds the smoothing brush to the item in your hand, which must not be a block or your WorldEdit wand, navigation wand or far wand. Radius 1 to `brush.maxRadius` (12), default 5. WorldEdit checks the node at every click, so taking it away also stops a brush that is already bound. | `architect.slabSmooth.brush` |
 | `/sls area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]` | Smooths a box by its corners, in the world you name or your own. It writes to that world wherever you stand. On FastAsyncWorldEdit, `//undo` it from inside that world. | `architect.slabSmooth.area` |
 | `/sls set <name> <value>` | Changes one of your settings. | `architect.slabSmooth` |
 | `/sls options`, `/sls reset` | Shows your settings; goes back to the defaults. | `architect.slabSmooth` |
@@ -3723,9 +3723,9 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   item in the hand is a block or the hand is empty. Fix: hold a feather or a bone. A stick is Architect's own
   block-cycling tool, so it is a poor choice.
 - **`That's your WorldEdit wand; hold another item that isn't a block, such as a feather, to bind the brush to.`**
-  Cause: the item in the hand is WorldEdit's wand (or, in the same message, its navigation wand), as set in
-  WorldEdit's configuration, or as your WorldEdit session has it since `/tool selwand` or `/tool navwand`. Fix: hold
-  another item, such as a feather.
+  Cause: the item in the hand is WorldEdit's wand (or, in the same message, its navigation wand or far wand), as set
+  in WorldEdit's configuration, or as your WorldEdit session has it since `/tool selwand`, `/tool navwand` or
+  `/tool farwand`. Fix: hold another item, such as a feather.
 - **`WorldEdit isn't ready for that item yet; try /sls brush again.`** Cause: on FastAsyncWorldEdit, `/sls brush` came
   before WorldEdit had set up your session, for example as the first thing you did after a restart. Nothing was bound.
   Fix: run `/sls brush` again.
