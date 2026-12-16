@@ -385,11 +385,13 @@ class SlabSmoothWiringTest {
     }
 
     @Test
-    void reloadReadsTheSettingsAgainAndForgetsPlayerOptions() {
+    void reloadReadsTheSettingsAgainAndKeepsPlayerOptions() {
         useFakes();
         PlayerMock builder = op();
         builder.performCommand("sls set band 3");
         assertEquals(List.of("info: band = 3, for your selections, areas and brush."), told(builder));
+        builder.performCommand("sls pack " + FakePackSources.PACK);
+        told(builder);
         SmoothJobs jobs = SlabSmooth.jobs();
         Packs before = SlabSmooth.parts().packs();
         plugin.getConfig().set("slabSmooth.brush.maxRadius", 20);
@@ -400,12 +402,16 @@ class SlabSmoothWiringTest {
 
             assertTrue(SlabSmooth.isAvailable());
             assertEquals(20, SlabSmooth.parts().settings().maxBrushRadius(), "the settings are read again");
-            assertEquals(1, SlabSmooth.parts().options().of(builder.getUniqueId()).band,
-                    "the player's own band is forgotten, and the new default applies");
+            assertEquals(3, SlabSmooth.parts().options().of(builder.getUniqueId()).band,
+                    "the player's own band stays, over the new default");
             builder.performCommand("sls options");
             List<String> options = told(builder);
             assertEquals(1, options.size(), options.toString());
-            assertTrue(options.get(0).contains(" band=1,"), options.get(0));
+            assertTrue(options.get(0).contains(" band=3*,"), options.get(0));
+            builder.performCommand("sls pack");
+            List<String> pack = told(builder);
+            assertEquals(1, pack.size(), pack.toString());
+            assertTrue(pack.get(0).contains(FakePackSources.PACK), pack.get(0));
             assertSame(jobs, SlabSmooth.jobs(), "the jobs stay: they hold the server-wide lock");
             assertNotSame(before, SlabSmooth.parts().packs(), "the packs are read again with the new settings");
             assertFalse(before.rebuild(FakePackSources.PACK), "the old packs are closed");

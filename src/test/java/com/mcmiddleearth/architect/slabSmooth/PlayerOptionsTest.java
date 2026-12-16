@@ -49,6 +49,102 @@ class PlayerOptionsTest {
     }
 
     @Test
+    void aPlayersOwnChangeSurvivesAndTheRestFollowsTheNewDefaults() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "band", "3");
+        Options newDefaults = new Options();
+        newDefaults.cliff = 9;
+
+        PlayerOptions after = new PlayerOptions(newDefaults, before, pack -> true);
+
+        assertEquals(3, after.of(alice).band);
+        assertEquals(9, after.of(alice).cliff, "what the player did not change follows the new defaults");
+        assertEquals(9, after.of(bob).cliff);
+        assertEquals(2, after.of(bob).band, "a player without changes has the defaults");
+        after.set(alice, "band", "1");
+        assertEquals(3, before.of(alice).band, "the old object is not touched by the new one");
+    }
+
+    @Test
+    void aValueThePlayerSetCountsAsTheirOwnEvenWhenItEqualsTheDefaultOfThatMoment() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "band", "2");
+        Options newDefaults = new Options();
+        newDefaults.band = 4;
+
+        PlayerOptions after = new PlayerOptions(newDefaults, before, pack -> true);
+
+        assertEquals(2, after.of(alice).band);
+        assertEquals(4, after.of(bob).band);
+    }
+
+    @Test
+    void theStoredValueIsTheOneOptionsGivesBack() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "sigma", "3");
+        Options newDefaults = new Options();
+        newDefaults.sigma = 1;
+
+        PlayerOptions after = new PlayerOptions(newDefaults, before, pack -> true);
+
+        assertEquals(3.0, after.of(alice).sigma);
+        assertEquals("3.0", after.of(alice).values().get("sigma"));
+    }
+
+    @Test
+    void aNamedPackSurvivesOnlyWhileThePackIsKnown() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.namePack(alice, "Human");
+        before.namePack(bob, "Gone");
+
+        PlayerOptions after = new PlayerOptions(new Options(), before, "Human"::equals);
+
+        assertEquals("Human", after.namedPack(alice));
+        assertNull(after.namedPack(bob), "a pack that is no longer known goes back to automatic");
+        assertEquals("Gone", before.namedPack(bob), "the old object is not touched");
+    }
+
+    @Test
+    void aPlayerKeepsTheirChangesWhenTheirPackIsGone() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "band", "3");
+        before.namePack(alice, "Gone");
+
+        PlayerOptions after = new PlayerOptions(new Options(), before, pack -> false);
+
+        assertEquals(3, after.of(alice).band);
+        assertNull(after.namedPack(alice));
+    }
+
+    @Test
+    void resetAfterCarryingOverGivesTheNewDefaults() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "band", "3");
+        before.namePack(alice, "Human");
+        Options newDefaults = new Options();
+        newDefaults.band = 1;
+        PlayerOptions after = new PlayerOptions(newDefaults, before, pack -> true);
+
+        after.reset(alice);
+
+        assertEquals(1, after.of(alice).band);
+        assertNull(after.namedPack(alice));
+    }
+
+    @Test
+    void aBadValueChangesNothingAfterCarryingOverEither() {
+        PlayerOptions before = new PlayerOptions(new Options());
+        before.set(alice, "band", "3");
+        PlayerOptions after = new PlayerOptions(new Options(), before, pack -> true);
+
+        assertThrows(IllegalArgumentException.class, () -> after.set(alice, "band", "99"));
+        assertThrows(IllegalArgumentException.class, () -> after.set(alice, "nope", "1"));
+        assertThrows(IllegalArgumentException.class, () -> after.set(bob, "band", "99"));
+        assertEquals(3, after.of(alice).band);
+        assertEquals(2, after.of(bob).band);
+    }
+
+    @Test
     void resetAlsoForgetsTheNamedPack() {
         PlayerOptions options = new PlayerOptions(new Options());
         assertNull(options.namedPack(alice), "automatic until a pack is named");

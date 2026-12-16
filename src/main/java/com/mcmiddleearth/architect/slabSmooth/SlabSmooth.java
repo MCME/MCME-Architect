@@ -31,10 +31,11 @@ import java.util.logging.Level;
  * <p>Nothing starts where no world has the module on: the worker's thread starts with the first job, and a pack is
  * read when it is first used, or one tick after a start or a reload if a loaded world has the module on.
  *
- * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch, so each
- * player's options and pack are forgotten, as Toti's reload did. The jobs stay: they hold the server-wide lock and the
- * running job, and read the new parts when the next job starts. A brush asks for its context at every click, so one
- * bound before a reload uses the new parts, and one bound before a disable does nothing.
+ * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch. Each player
+ * keeps the options they changed, on top of the new defaults, and keeps the pack they named while the new packs still
+ * know it; a named pack that is gone goes back to automatic. A restart forgets all of it. The jobs stay: they hold the
+ * server-wide lock and the running job, and read the new parts when the next job starts. A brush asks for its context
+ * at every click, so one bound before a reload uses the new parts, and one bound before a disable does nothing.
  */
 public final class SlabSmooth {
 
@@ -123,7 +124,7 @@ public final class SlabSmooth {
             thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
-        parts = parts(owner, given);
+        parts = parts(owner, given, null);
         jobs = new SmoothJobs(owner.getLogger(), () -> parts.packs(), () -> parts.settings(), given.areas(),
                 given.worldEdit(), mainThread, worker, System::nanoTime, Bukkit::getPlayer, Bukkit::getWorld,
                 SlabSmooth::fail, SlabSmooth::logLocation);
@@ -172,7 +173,7 @@ public final class SlabSmooth {
             return;
         }
         try {
-            parts = parts(owner, services);
+            parts = parts(owner, services, old);
             owner.getLogger().info(describe(parts));
             prewarmSoon(owner);
         } catch (RuntimeException | LinkageError e) {
@@ -271,7 +272,8 @@ public final class SlabSmooth {
 
     // ---------------------------------------------------------------------------------------------------------
 
-    private static Parts parts(JavaPlugin owner, Services given) {
+    /** @param before the parts this replaces, or null at the start: the players' options carry over from them */
+    private static Parts parts(JavaPlugin owner, Services given, Parts before) {
         SlabSmoothSettings settings = SlabSmoothSettings.from(owner.getConfig().getConfigurationSection("slabSmooth"),
                 warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning));
         Options defaults = new Options();
@@ -279,7 +281,8 @@ public final class SlabSmooth {
         Packs packs = new Packs(owner.getLogger(), owner.getDataFolder().toPath().resolve("slabSmooth"), settings,
                 given.sources(), new Packs.Versions(Bukkit.getMinecraftVersion(), owner.getPluginMeta().getVersion()),
                 SlabSmooth::validState, SlabSmooth::hasBlockEntity);
-        PlayerOptions options = new PlayerOptions(defaults);
+        PlayerOptions options = before == null ? new PlayerOptions(defaults)
+                : new PlayerOptions(defaults, before.options(), packs.names()::contains);
         ModuleSwitch module = new ModuleSwitch(mainThread);
         return new Parts(settings, defaults, packs, options, module,
                 new SmoothBrush.Context(packs, options, module, settings.maxBrushRadius(), SlabSmooth::fail,

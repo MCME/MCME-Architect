@@ -395,8 +395,10 @@ These come from comments and patterns in the test suite:
 6. `RpManager.init()` (protocol versions, RP regions) and `ItemBlockManager.init()` (item-block regions).
 7. `ViewDistanceManager.loadViewDistances()`.
 8. `MapLayers.start(...)`, with the layers that `config.yml` switches on, then `GamemodeSwitcher.updateRunning()`.
-9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. It does nothing in `onEnable`'s first
-   load, because `SlabSmooth.enable` comes after it, and nothing while terrain smoothing is switched off.
+9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. Each player's changed options and
+   named pack carry over into the new player options; a named pack the new packs do not know is dropped.
+   It does nothing in `onEnable`'s first load, because `SlabSmooth.enable` comes after it, and nothing while terrain
+   smoothing is switched off.
 
 The steps are not isolated from each other. An exception in one stops the rest, and the sender of `/architect reload`
 gets Bukkit's internal-error message.
@@ -1092,7 +1094,7 @@ to the server.
 
 | Part | Classes | What it does |
 |---|---|---|
-| Wiring | `SlabSmooth`, `SlabSmoothSettings`, `ModuleSwitch`, `PlayerOptions` | `SlabSmooth.enable` starts inside a guard, as `BiomeTuning` does; `reload()` runs from `loadData()`; `disable()` from `onDisable`. A failure, or a `LinkageError` from a WorldEdit build this was not made for, switches off only this feature and `/sls` answers that it is unavailable. `SlabSmoothSettings` reads the `slabSmooth` section, and cuts a limit set too high to its cap (`MAX_BRUSH_RADIUS` 32, `MAX_COLUMNS` 1,048,576, `MAX_CELLS` 32,000,000, `MAX_SECONDS` 600); `ModuleSwitch` answers whether a world has the module on; `PlayerOptions` keeps each player's settings and chosen pack. |
+| Wiring | `SlabSmooth`, `SlabSmoothSettings`, `ModuleSwitch`, `PlayerOptions` | `SlabSmooth.enable` starts inside a guard, as `BiomeTuning` does; `reload()` runs from `loadData()`; `disable()` from `onDisable`. A failure, or a `LinkageError` from a WorldEdit build this was not made for, switches off only this feature and `/sls` answers that it is unavailable. `SlabSmoothSettings` reads the `slabSmooth` section, and cuts a limit set too high to its cap (`MAX_BRUSH_RADIUS` 32, `MAX_COLUMNS` 1,048,576, `MAX_CELLS` 32,000,000, `MAX_SECONDS` 600); `ModuleSwitch` answers whether a world has the module on; `PlayerOptions` keeps each player's settings and chosen pack, as what the player changed, and carries them over a reload. |
 | Command | `SlabSmoothCommand` | Every subcommand, in Architect's order of checks: a known subcommand, its permission, whether smoothing is available, and then, for an edit, WorldEdit and the world's switch. A refusal of the command, the jobs or the packs is a `Refusal`, whose message the player sees as it is. Any other exception, an `IllegalArgumentException` from WorldEdit or Bukkit included, gets `Something went wrong; the details are in <log>.` (`SmoothJobs.failed`, with `SlabSmooth.logLocation()`: Architect's log, or the server log when Architect has no log file) and one log line with its stack trace. |
 | Jobs | `SmoothJobs`, `WorldArea`, `SmoothSummary`, `PackFootprint` | A selection or an area, as a job in five stages (below). |
 | Brush | `SmoothBrush` | A WorldEdit `Brush`. It asks `SlabSmooth` for its context at every click, so a reload or a disable reaches brushes bound earlier. |

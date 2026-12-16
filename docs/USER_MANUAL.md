@@ -2349,7 +2349,8 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
 
 `/sls set <name> <value>` changes your own settings. They apply to your selections, areas and brush right away.
 `/sls options` shows them (a `*` marks a changed one), and `/sls reset` goes back to the defaults and to the automatic
-pack. Your settings are forgotten when the server restarts, and at `/architect reload`.
+pack. Your settings and the pack you named are forgotten when the server restarts, not at `/architect reload`. After a
+reload they stay, on top of the new defaults; a pack you named that is gone after the reload goes back to automatic.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -2413,8 +2414,10 @@ modules:
   is still checking this world; click again.` and change nothing; the next click works. One tick after a start or a
   reload, every loaded world's switch has been read.
 - A server where no world has the switch on starts no thread, reads no pack and downloads nothing.
-- `/architect reload` reads the switches and the `slabSmooth` section of `config.yml` again, and **resets every
-  player's `/sls` settings and chosen pack**. A smoothing that is running finishes with the settings it started with.
+- `/architect reload` reads the switches and the `slabSmooth` section of `config.yml` again. **Every player keeps
+  their `/sls` settings and chosen pack**: a setting a player changed stays, and the others follow the new defaults. A
+  chosen pack that is gone after the reload goes back to automatic. A smoothing that is running finishes with the
+  settings it started with.
 
 #### Permissions for smoothing
 
@@ -2551,7 +2554,7 @@ more work than 100,000 surfaces in one pass stops too, and changes nothing.
   before does not do this.
 - **Limits.** One selection or area at a time on the server; `maxColumns`, `maxCells` and `maxSeconds`; and a cap on
   the work in one pass. Players who go over are told, and nothing changes.
-- **Memory.** Two tables per pack in use, and per-player settings, which are forgotten at a restart or a reload.
+- **Memory.** Two tables per pack in use, and per-player settings, which are forgotten at a restart.
 - **Errors.** Players see a short message; the details go to Architect's log. If WorldEdit or the server is not what
   this build was made for, smoothing switches itself off with one warning in the log, leaves the rest of Architect
   running, and `/sls` answers `SlabSmooth is unavailable: …` until the next restart.
@@ -3323,8 +3326,8 @@ paintings and item frames per chunk; the `all` column, which also sets the map c
 - `viewDistances.dat`;
 - the map layers, which leave the map and are drawn again;
 - the game mode switcher, for every online player;
-- terrain smoothing: its `slabSmooth` section and the worlds' switches. A reload **resets every player's `/sls` settings and chosen pack**;
-  a smoothing that is running finishes with the settings it started with.
+- terrain smoothing: its `slabSmooth` section and the worlds' switches. Every player keeps their `/sls` settings and chosen pack (a chosen
+  pack that is gone goes back to automatic); a smoothing that is running finishes with the settings it started with.
 
 It answers `Reload complete!`. If it meets a broken file on the way, such as a bad `doubleSlabReplacements` entry or a
 bad line in `viewDistances.dat`, it stops part-way with an internal error. Fix the file and reload again, or restart.
