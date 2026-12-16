@@ -2264,18 +2264,25 @@ smoothing](#permissions-for-smoothing)).
   not as built: they are smoothed like the terrain, and do not keep the block under them as it is. Something fixed to
   the side of a terrain block, such as a ladder or a sign, is not protected this way: part of that side can still be
   cut away.
-- **Vines and other hanging plants keep the blocks they hang from.** A hanging plant is one with air under its lowest
-  block, such as a vine on a cliff or weeping vines under an overhang. Smoothing does not change the shape of the
-  blocks beside it, and only smooths the top of the block above it, unless it smooths the face the plant is on. (Where
-  a top is cut, the block under it can take the top's material, so the ground keeps its colour; its shape stays.) Where
-  it smooths the face the plant is on, `plants` decides: with `plants keep` the block stays; with `plants remove` the block is
-  smoothed, and the plant goes, with the plant block right above it and the plants that hang below it, down to one
-  that is attached to a block of its own. Where the block only becomes a full block, the plant stays. If part of what
-  would go is outside your selection or brush, the block stays. Smoothing also puts no slab or stair into the air
-  under a hanging plant. A vine that reaches the ground counts as a plant on the ground: the blocks beside it are
-  smoothed as before. A vine that hangs down past what smoothing reads (5 blocks below your selection or brush at the
-  default settings) counts as a hanging plant. With `surfaces top` nothing below a selection is read, so a plant on
-  its lowest layer is often just grass: there it counts as hanging only if at least 3 blocks of it are read.
+- **Vines and other hanging plants keep the blocks they hang from.** A hanging plant is one that hangs in the air, such
+  as a vine on a cliff or weeping vines under an overhang. To tell, go down from the plant through the plant blocks
+  under it. If you reach air, it hangs. If you reach the ground, water or any other block, it stands, as grass does,
+  and the blocks beside it are smoothed as usual. A vine that hangs down past what smoothing reads (5 blocks below your
+  selection or brush at the default settings) hangs too. With `surfaces top` nothing below a selection is read, so a
+  plant on its lowest layer is often just grass. There it hangs only if at least 3 blocks of it are read.
+
+  Around a hanging plant:
+  - The blocks beside it keep their shape. The block above it keeps its bottom, and only its top can be smoothed.
+    Where a top is cut, the block under that top can take the top's material, so the ground keeps its colour. Its
+    shape stays.
+  - No slab or stair goes into the air under it.
+  - The one exception is the face the plant is on. There `plants` decides. With `plants keep` the block stays. With
+    `plants remove` the block is smoothed and the plant goes. The plant block right above it goes too, and so do the
+    plants that hang below it, down to one that is attached to a block of its own.
+
+  So a hanging plant stays where the block it hangs on is not smoothed, and where you set `plants keep`. It also stays
+  where its block only becomes a full block. If part of what would go is outside your selection or brush, the plant
+  stays, and so does its block.
 
 > [!WARNING]
 > **Buildings made of terrain blocks get smoothed too.** Smoothing does not know what a block is part of. A wall or a
@@ -2290,7 +2297,7 @@ smoothing](#permissions-for-smoothing)).
 Smoothing places the pieces of the pack the terrain is built in: the pack of the RP region you are working in. An RP
 region (resource pack region) is an area that staff have given a pack, so that players who walk in get that pack (see
 [Resource pack regions](#resource-pack-regions)). The same block looks different in each pack, so each pack has its
-own table: a list, which Architect builds from the pack, of which block goes with which piece. After a selection or an
+own table: a list of which piece goes with which block. Architect builds it from the pack. After a selection or an
 area, the reply shows the pack it used, for example `[Mordor pack]`. After a brush click it shows `[Mordor]`, or
 nothing when it fell back to the default pack.
 
@@ -2301,23 +2308,23 @@ nothing when it fell back to the default pack.
   the reply names the packs it found: `This selection covers more than one pack (Human, Mordor). Pick one with /sls
   pack <name>, or select less.` For an area it reads `This area covers more than one pack (Human, Mordor). Name one
   after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or smooth less.` Name a pack to go ahead,
-  with `/sls pack <name>` or the pack argument of `area`. The
-  check counts every RP region whose box meets the selection, also one inside it, such as a cave region in the middle
-  of a tall selection. Weights are respected as for players: where a heavier region that is a box holds a region's
-  whole part of the selection, that region does not count, so a selection wholly inside a cave region of weight 5 is
-  not refused for the mountain region of weight 1 around it. Regions of equal weight both count. A region that is not
-  a box (a cylinder, a polygon) counts by the box around it, so next to one a selection can be refused although it
-  stays clear of the region itself: name a pack then. Where no region is, the pack that applies there counts too (your
-  own, or the default), looked at on the corners of the selection, at points at most 16 blocks apart between them on
-  its lowest and highest layers, and at its centre.
+  with `/sls pack <name>` or the pack argument of `area`. The check counts every RP region whose box meets the
+  selection, also one inside it, such as a cave region in the middle of a tall selection. Weights are respected as for
+  players: where a heavier region that is a box holds a region's whole part of the selection, that region does not
+  count, so a selection wholly inside a cave region of weight 5 is not refused for the mountain region of weight 1
+  around it. Regions of equal weight both count. A region that is not a box (a cylinder, a polygon) counts by the box
+  around it, so next to one a selection can be refused although it stays clear of the region itself: name a pack
+  then. Where no region is, the pack that applies there counts too (your own, or the default), looked at on the
+  corners of the selection, at points at most 16 blocks apart between them on its lowest and highest layers, and at
+  its centre.
 - `/sls pack Mordor` uses Mordor's blocks for your selections, areas and brush wherever you are. `/sls pack auto` goes
   back to following the RP region. `/sls pack` alone shows what applies where you stand.
 - `/sls packs` lists the packs and the state of each one's table.
 - The first time anyone smooths in a pack's region after a restart, you may see `Reading the Mordor pack (region) for
   the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the
   default pack is read in the background after every start. After `/architect reload`, a pack that was ready stays
-  ready. It is read again only if its inventory, its zip or the settings that shape its table changed, and its old
-  table is used until then.
+  ready. It is read again only if its inventory, its zip, its address or the settings that shape its table changed,
+  and its old table is used until then.
 
 ### Good to know
 
@@ -2341,10 +2348,10 @@ nothing when it fell back to the default pack.
   checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
   writes the edit can still be overwritten, and is then part of that smoothing's `//undo`. On plain WorldEdit nothing
   comes between.
-- **It never generates the land it smooths.** A selection or box that reaches land that has not been generated is
-  refused, and nothing is generated for it. While a smoothing runs, the server loads the land up to two chunks around
-  the area, as it would around a player standing there: next to land that has not been generated, it generates that
-  strip.
+- **It never smooths land that has not been generated.** A selection or box that reaches such land is refused, and
+  nothing in it is generated. While a smoothing runs, the server keeps the land up to two chunks around the area
+  loaded, as it would around a player standing there. Where that strip reaches land that has not been generated, the
+  server generates the strip, as it would for the player.
 
 **The limits**
 
@@ -2379,17 +2386,17 @@ nothing when it fell back to the default pack.
 ### Your smoothing settings
 
 `/sls set <name> <value>` changes your own settings. They apply to your selections, areas and brush right away.
-`/sls options` shows them (a `*` marks a value that differs from the server's default), and `/sls reset` goes back to
-the defaults and to the automatic pack. Your settings and the pack you named are forgotten when the server restarts,
-not at `/architect reload`. After a reload they stay, on top of the new defaults: a value you set stays yours, also
-when it now equals the default and so shows no `*`. A pack you named that is gone after the reload goes back to
-automatic.
+`/sls options` shows them. Its reply says `(* = changed)`, and a `*` marks a value that is not the server's default.
+`/sls reset` goes back to the defaults and to the automatic pack. Your settings and the pack you named are forgotten
+when the server restarts, not at `/architect reload`. After a reload they stay, on top of the new defaults: a value
+you set stays yours, also when it now equals the default and so shows no `*`. A pack you named that is gone after the
+reload goes back to automatic.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `surfaces` | `all` | `top`: only tops, no walls or overhangs. |
 | `mode` | `both` | `cut`: only remove blocks, never add. `fill`: only add. |
-| `plants` | `remove` | `keep`: leave every spot that has a plant on it alone. |
+| `plants` | `remove` | `keep`: leave alone every spot that has a plant on it, and every face that has a hanging plant in front of it. |
 | `blocks` | `terrain` | `all`: also smooth blocks outside the terrain category that have slabs or stairs of their own. Needs `architect.slabSmooth.allBlocks`. |
 | `band` | `2` | How far the surface may move, in half blocks, 0 to 4 (1 is more careful). |
 | `sigma` | `1.5` | How widely it smooths, in blocks, 0 to 8. Bigger gives broader, gentler shapes. |
@@ -2457,9 +2464,9 @@ modules:
   chosen pack that is gone after the reload goes back to automatic. A smoothing that is running finishes with the
   settings it started with.
 - **Every pack keeps its table over `/architect reload`.** Architect then checks the pack, one tick later where a loaded
-  world has the module on, or else the first time someone smooths with it. If its inventory, its zip or the settings
-  that shape its table (such as `overrides`) changed, it reads the pack again in the background and keeps using the
-  old table until the new one is ready.
+  world has the module on, or else the first time someone smooths with it. If its inventory, its zip, its address or
+  the settings that shape its table (such as `overrides`) changed, it reads the pack again in the background and keeps
+  using the old table until the new one is ready.
 
 #### Permissions for smoothing
 
@@ -2472,7 +2479,8 @@ modules:
 | `architect.slabSmooth.allBlocks` | op | `/sls set blocks all`. **Not included in `architect.slabSmooth`**, and checked again whenever a smoothing starts or the brush clicks, so taking it away takes effect at once, also when `blocks: all` is set under `defaults` in `config.yml`. |
 | `architect.slabSmooth.admin` | op | `/sls packs rebuild`. |
 
-`/sls selection`, `brush` and `area` each check only their own node, not `architect.slabSmooth`. A player with only
+`/sls selection`, `brush` and `area` each check only their own node. `architect.slabSmooth` gives the nodes for the
+selection and the brush, so it is enough for those two; `area` needs its own. A player with only
 `architect.slabSmooth.area` can smooth areas, but cannot use `/sls help` or change their settings.
 
 None of the six nodes is in a rank bundle, so give them by name. A LuckPerms group with `architect.*` gets all six,
@@ -2542,9 +2550,10 @@ slabSmooth:
         band: 3
 ```
 
-Every mistake in this section gets a line in the log, at the start and at every `/architect reload`. Each line starts
-`slabSmooth in config.yml:`. These mistakes get one:
+Architect checks this section at the start and at every `/architect reload`, and every mistake it finds gets a line in
+the log. Each line starts `slabSmooth in config.yml`. These mistakes get one:
 
+- `slabSmooth` itself holding a value instead of settings, such as `slabSmooth: 5`. Every setting takes its default.
 - A key that is not a setting, such as `selection.maxColums`. The line names the key and lists the settings that can be
   used in its place, and the key is ignored. Under `defaults`, the line comes from the option check instead.
 - A value that cannot be used, such as `lookTolerance: high`, or a list or section that holds something else, such as
@@ -2552,8 +2561,11 @@ Every mistake in this section gets a line in the log, at the start and at every 
 - A limit set above its highest value. It is cut to that value.
 - An override for a pack that is not listed under `ServerResourcePacks`. The line lists the packs there are. The override
   is kept, but nothing uses it. Pack names must match exactly, with the same capitals.
+- A `defaultPack` that is not listed under `ServerResourcePacks`. The line lists the packs there are.
 
-A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line. A smoothing that needs more work than
+A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line. The check does not look inside the
+packs: a name under `terrainCategories`, `terrain`, `exclude` or `pairs` that a pack's inventory does not have gets no
+line in the log. For one under `terrain`, the pack's report has a note. A smoothing that needs more work than
 100,000 surfaces in one pass stops too, and changes nothing.
 
 #### Packs, tables and downloads
@@ -2597,13 +2609,14 @@ A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line.
 
 #### What smoothing does to the server
 
-- **Files.** It writes inside `plugins/MCME-Architect/slabSmooth/`: `tables/` (a few hundred KB per pack) and
-  `cache/` (the downloads). Reading a world's switch can also write `WorldConfig/defaultWorldConfig.yml`, to add the
-  switch as `false` where it is missing. It keeps nothing about players on disk.
+- **Files.** It writes `plugins/MCME-Architect/slabSmooth/tables/` (a few hundred KB per pack) and
+  `plugins/MCME-Architect/slabSmooth/cache/` (the downloads). Reading a world's switch can also write
+  `plugins/MCME-Architect/WorldConfig/defaultWorldConfig.yml`, to add the switch as `false` where it is missing. It
+  keeps nothing about players on disk.
 - **Load.** One selection or area runs at a time on the server. It is read in slices of about 10 ms per tick, and
-  smoothed on a thread of its own at the lowest priority. On land that nobody has visited yet, such as freshly
-  generated or imported terrain, one tick can take about 80 ms, where a tick should take at most 50 ms: a short hitch,
-  once. That is Minecraft finishing the land's generation, as it does when a player first walks there.
+  smoothed on a thread of its own. On land that nobody has visited yet, such as freshly generated or imported terrain,
+  one tick can take about 80 ms, where a tick should take at most 50 ms: a short hitch, once. That is Minecraft
+  finishing the land's generation, as it does when a player first walks there.
 - **Limits.** The brush has only its radius limit (`brush.maxRadius`). Selections and areas also have the size limits
   (`maxColumns`, `maxCells`), the time limit (`maxSeconds`) and a cap on the work in one pass. A selection or area
   over a size limit is refused before it starts; one that runs into the time limit or the cap stops. Either way the
@@ -3820,7 +3833,7 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
 - **`Reading the <pack> pack (…) for the first time; /sls packs shows when it is ready.`** Cause: the pack's table is
   being read, or downloaded. This happens once per pack after a restart, not after `/architect reload`, where a pack
   that was ready keeps its table. It does come once more for a pack that was still being read for the first time when
-  the reload came. Fix: wait, and repeat. `/sls packs` shows how far it is.
+  the reload came, and for a pack whose first read failed. Fix: wait, and repeat. `/sls packs` shows how far it is.
 - **`The <pack> pack (…) can't be used: …`.** Cause: the table could not be built. Typical causes: no download address under
   `ServerResourcePacks`, no inventory folder `inventories/block/<pack>/`, a download that failed, took longer than 10
   minutes or did not match its SHA-1, or `download: false` without the zip in `slabSmooth/packs/`. The text after the colon says which. Fix: correct it, then `/sls packs rebuild <pack>`.

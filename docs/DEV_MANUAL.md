@@ -834,8 +834,9 @@ in a MySQL table that every server shares.
 - State that async code shares is concurrent (`RpManager`'s maps) or guarded (`synchronized` methods in the database
   connector and in `RpReleaseReport`, which a reader thread feeds).
 
-The Custom biomes layer works on the main thread and three threads of its own. They are daemon threads at the lowest
-priority, and `CustomBiomes.stop` ends each and waits for it, for a few seconds at most:
+The Custom biomes layer works on the main thread and three threads of its own. They are daemon threads that ask for
+the lowest priority (Java ignores that on Linux by default), and `CustomBiomes.stop` ends each and waits for it, for a
+few seconds at most:
 
 | Where | What runs there |
 |---|---|
@@ -1295,7 +1296,7 @@ The rules are in [Threading rules](#threading-rules); these are the ones smoothi
      count as in `RpManager.getRegion`, where the heaviest region wins: `ArchitectPacks.regionPacksIn` leaves out a
      region whose part of the selection a strictly heavier cuboid region holds, so a selection wholly inside a cave
      region is not refused for the lighter mountain region around it. Equal weights both count.
-  2. The worker (`Architect SlabSmooth`, one daemon thread at the lowest priority): the smoothing, within the work budget.
+  2. The worker (`Architect SlabSmooth`, one daemon thread): the smoothing, within the work budget.
   3. Main thread: looks the player and the world up again by their ids. The job is dropped if the player left the server,
      if the world is gone, or, for a selection, if the player left that world. Players are tracked by id, because a biome
      refresh replaces the `Player` object.
@@ -1315,9 +1316,10 @@ The rules are in [Threading rules](#threading-rules); these are the ones smoothi
   delay (`runTask`) in the same tick when a running task schedules it, and hands a chunk over only once a tick has
   ended. Handed on with `runTask`, a read waiting for its chunks never let its tick end, until the watchdog stopped the
   server.
-- **Tables are built on the packs' worker** (`Architect SlabSmooth packs`), a daemon thread at the lowest priority like
-  the job worker. A build takes seconds of CPU, and a new thread would take the priority of the thread that starts it:
-  Paper's main thread, which runs above normal.
+- **Tables are built on the packs' worker** (`Architect SlabSmooth packs`), a daemon thread like the job worker. Both
+  ask for the lowest thread priority: a build takes seconds of CPU, and a new thread would take the priority of the
+  thread that starts it, Paper's main thread, which runs above normal. Java ignores thread priorities on Linux by
+  default, so there they run at the same priority as the server's other threads.
 - **The write is pinned to the world that was read.** `WorldEditSmoothing.open` sets the session's world override around
   `createEditSession` and puts it back. Without that, FAWE writes to the world the player is in at that moment.
 - **For a few milliseconds the player's session points at the job's world.** On FAWE, `WorldEditSmoothing.open` runs on
