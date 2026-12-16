@@ -2603,8 +2603,10 @@ A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line.
   generated or imported terrain, one tick can take about 80 ms, where a tick should take at most 50 ms: a short hitch,
   once. That is Minecraft finishing the land's generation, as it does when a player first walks there.
 - **Limits.** The brush has only its radius limit (`brush.maxRadius`). Selections and areas also have the size limits
-  (`maxColumns`, `maxCells`), the time limit (`maxSeconds`) and a cap on the work in one pass. A player who goes over
-  is told, and nothing changes.
+  (`maxColumns`, `maxCells`), the time limit (`maxSeconds`) and a cap on the work in one pass. A selection or area
+  over a size limit is refused before it starts; one that runs into the time limit or the cap stops. Either way the
+  player is told, and nothing changes. A brush with a larger `//size` is cut to `brush.maxRadius` at every click,
+  without a word; `/sls brush` with a larger radius is refused.
 
 The Developer Manual has the rest: threads, chunk loading, memory and errors (see
 [Terrain smoothing](DEV_MANUAL.md#terrain-smoothing) there).
