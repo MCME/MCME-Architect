@@ -2253,8 +2253,13 @@ smoothing](#permissions-for-smoothing)).
   not as built: they are smoothed like the terrain, and do not keep the block under them as it is. Something fixed to
   the side of a terrain block, such as a ladder or a sign, is not protected this way: part of that side can still be
   cut away.
-- **Plants that hang under a block or grow on its side are not protected the same way.** This covers vines and weeping
-  vines. Smoothing a cliff can leave them floating. `//undo` reverts that smoothing, and selecting less avoids them.
+- **Vines and other hanging plants keep the blocks they hang from.** A hanging plant is one with air under its lowest
+  block, such as a vine on a cliff or weeping vines under an overhang. Smoothing does not change the blocks beside
+  it, and only smooths the top of the block above it, unless it smooths the face the plant is on. There `plants`
+  decides: with `plants keep` the block stays; with `plants remove` the block is smoothed, and the plant goes, with the
+  plants that hang from it, down to one that is attached to a block of its own. If part of what would go is outside
+  your selection or brush, the block stays. Smoothing also puts no slab or stair into the air under a hanging plant. A
+  vine that reaches the ground counts as a plant on the ground: the blocks beside it are smoothed as before.
 
 > [!WARNING]
 > **Buildings made of terrain blocks get smoothed too.** Smoothing does not know what a block is part of. A wall or a

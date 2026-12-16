@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * What the smoother promises builders, on the golden scenes' inputs and on random hills: only blocks inside the
  * selection or brush change; only terrain, its pieces, and the air and plants next to it change; a plant goes with
  * the ground under it, or keeps it, as the plants option says; what is built keeps the blocks it stands on and hangs
- * from; and the same seed gives the same result.
+ * from; loose plants, such as vines, keep the blocks they hang from; and the same seed gives the same result.
  */
 class AlgorithmPropertiesTest {
 
@@ -203,6 +204,132 @@ class AlgorithmPropertiesTest {
                 () -> assertTrue(smoothed > 0, "the tops still smooth blocks over a lantern"));
     }
 
+    /**
+     * Loose plants keep what holds them, in every path and with either plants option. A loose plant stands on nothing:
+     * going down through plants, the first other block is air, as with vines. On each golden scene and the random hills,
+     * with a poppy in every air cell of every third column that has ground beside it or over it and air under it: for
+     * every loose plant still there after smoothing, the block over it, if it was ground, keeps its four bottom octants,
+     * and each block beside it that was ground keeps its shape. And no plant floats because of the smoothing: of what
+     * held it (something solid or a plant directly above it, something solid on one of its sides), something still does.
+     */
+    @Test
+    void loosePlantsKeepWhatHoldsThem() throws IOException {
+        Options keep = new Options(), thin = new Options(), thinKeep = new Options();
+        keep.set("plants", "keep");
+        thin.set("min_thickness", "1");
+        thinKeep.set("min_thickness", "1");
+        thinKeep.set("plants", "keep");
+        Map<String, Map.Entry<String, Options>> paths = new LinkedHashMap<>();
+        paths.put("directional", Map.entry("directional", new Options()));
+        paths.put("directional plants keep", Map.entry("directional", keep));
+        paths.put("tiles", Map.entry("tiles", new Options()));
+        paths.put("tiles plants keep", Map.entry("tiles", keep));
+        paths.put("top", Map.entry("top", new Options()));
+        paths.put("top plants keep", Map.entry("top", keep));
+        paths.put("top min_thickness 1", Map.entry("top", thin));
+        paths.put("top min_thickness 1 plants keep", Map.entry("top", thinKeep));
+        List<String> over = new ArrayList<>(), beside = new ArrayList<>(), floating = new ArrayList<>();
+        Map<String, Integer> changedPerPath = new LinkedHashMap<>(), checkedPerPath = new LinkedHashMap<>();
+        int loose = 0;
+        for (GoldenScenes.Scene ground : scenes()) {
+            GoldenScenes.Scene s = withLoosePlants(ground);
+            int cols = s.length() * s.width(), n = s.blocks().length;
+            IntPredicate isLoose = i -> loosePlant(s.palette(), s.blocks(), cols, i);
+            loose += count(n, isLoose);
+            for (Map.Entry<String, Map.Entry<String, Options>> path : paths.entrySet()) {
+                Smoother.Result r = run(s, path.getValue().getKey(), path.getValue().getValue(), null);
+                changedPerPath.merge(path.getKey(), r.report().changedColumns(), Integer::sum);
+                checkedPerPath.putIfAbsent(path.getKey(), 0);
+                String label = s.name() + "/" + path.getKey();
+                for (int i = 0; i < n; i++) {
+                    if (!isLoose.test(i) || !POPPY.equals(r.palette().get(r.blocks()[i]))) {
+                        continue;
+                    }
+                    checkedPerPath.merge(path.getKey(), 1, Integer::sum);
+                    String where = label + " " + i % s.width() + "," + i / cols + "," + (i / s.width()) % s.length();
+                    if (i + cols < n && isGround(s, i + cols) && !wholeBottom(r, i + cols)) {
+                        over.add(where + ": " + r.palette().get(r.blocks()[i + cols]));
+                    }
+                    for (int j : sides(s, i)) {
+                        if (isGround(s, j) && mask(s.palette().get(s.blocks()[j])) != mask(r.palette().get(r.blocks()[j]))) {
+                            beside.add(where + ": " + s.palette().get(s.blocks()[j]) + " -> " + r.palette().get(r.blocks()[j]));
+                        }
+                    }
+                    boolean aboveBefore = i + cols < n && !isAir(s.palette().get(s.blocks()[i + cols]));
+                    boolean aboveAfter = i + cols < n && !isAir(r.palette().get(r.blocks()[i + cols]));
+                    boolean sideBefore = false, sideAfter = false;
+                    for (int j : sides(s, i)) {
+                        sideBefore |= solid(s.palette().get(s.blocks()[j]));
+                        sideAfter |= solid(r.palette().get(r.blocks()[j]));
+                    }
+                    if ((aboveBefore || sideBefore) && !(aboveBefore && aboveAfter || sideBefore && sideAfter)) {
+                        floating.add(where);
+                    }
+                }
+            }
+        }
+        int looseCount = loose;
+        List<String> unchanged = changedPerPath.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).toList();
+        List<String> unchecked = checkedPerPath.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).toList();
+        assertTrue(looseCount > 0, "no loose plants in the scenes");
+        assertAll(
+                () -> assertEquals(List.of(), unchanged, "paths in which nothing changed"),
+                () -> assertEquals(List.of(), unchecked, "paths that left no loose plant to check"),
+                () -> assertTrue(over.isEmpty(), over.size() + " blocks over a loose plant lost part of their bottom, such as "
+                        + first(over)),
+                () -> assertTrue(beside.isEmpty(), beside.size() + " blocks beside a loose plant changed shape, such as "
+                        + first(beside)),
+                () -> assertTrue(floating.isEmpty(), floating.size() + " loose plants lost what held them, such as "
+                        + first(floating)));
+    }
+
+    /** Whether the block at i is a plant whose first block below that isn't a plant is air. */
+    private static boolean loosePlant(List<String> palette, int[] blocks, int cols, int i) {
+        if (table.kind3(palette.get(blocks[i])).category() != Table.DECOR) {
+            return false;
+        }
+        for (int j = i - cols; j >= 0; j -= cols) {
+            int category = table.kind3(palette.get(blocks[j])).category();
+            if (category != Table.DECOR) {
+                return category == Table.AIR;
+            }
+        }
+        return false;
+    }
+
+    /** The blocks east, west, south and north of i, inside the area. */
+    private static List<Integer> sides(GoldenScenes.Scene s, int i) {
+        int w = s.width(), l = s.length(), x = i % w, z = (i / w) % l;
+        List<Integer> out = new ArrayList<>();
+        if (x + 1 < w) {
+            out.add(i + 1);
+        }
+        if (x > 0) {
+            out.add(i - 1);
+        }
+        if (z + 1 < l) {
+            out.add(i + w);
+        }
+        if (z > 0) {
+            out.add(i - w);
+        }
+        return out;
+    }
+
+    private static int mask(String state) {
+        return table.kind3(state).mask();
+    }
+
+    private static boolean isAir(String state) {
+        return table.kind3(state).category() == Table.AIR;
+    }
+
+    /** Neither air nor a plant. */
+    private static boolean solid(String state) {
+        int category = table.kind3(state).category();
+        return category != Table.AIR && category != Table.DECOR;
+    }
+
     /** Whether the block at i in the result fills its four bottom octants. */
     private static boolean wholeBottom(Smoother.Result r, int i) {
         return (table.kind3(r.palette().get(r.blocks()[i])).mask() & Octants.SLAB) == Octants.SLAB;
@@ -379,6 +506,29 @@ class AlgorithmPropertiesTest {
             }
         }
         return new GoldenScenes.Scene(s.name() + "+lanterns", s.height(), s.length(), s.width(), palette, blocks);
+    }
+
+    /** A poppy in every air cell of every third column that has ground beside it or over it and air under it. */
+    private static GoldenScenes.Scene withLoosePlants(GoldenScenes.Scene s) {
+        List<String> palette = new ArrayList<>(s.palette());
+        int poppy = palette.size();
+        palette.add(POPPY);
+        int[] blocks = s.blocks().clone();
+        int cols = s.length() * s.width();
+        for (int i = cols; i < blocks.length; i++) {
+            if (!everyThird(s, i % cols) || !isAir(s.palette().get(s.blocks()[i]))
+                    || !isAir(s.palette().get(s.blocks()[i - cols]))) {
+                continue;
+            }
+            boolean held = i + cols < blocks.length && isGround(s, i + cols);
+            for (int j : sides(s, i)) {
+                held |= isGround(s, j);
+            }
+            if (held) {
+                blocks[i] = poppy;
+            }
+        }
+        return new GoldenScenes.Scene(s.name() + "+loose plants", s.height(), s.length(), s.width(), palette, blocks);
     }
 
     /** One column in three, in a diagonal pattern. */

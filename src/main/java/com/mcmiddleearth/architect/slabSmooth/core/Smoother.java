@@ -106,6 +106,7 @@ public final class Smoother {
         final int[] cur;       // quadrant tops in half blocks, cols x 4
         final boolean[] plantAbove;
         final boolean[] builtBelow; // something built under the surface, so no shape may empty a quadrant
+        final boolean[] underPlant; // air over the surface with a plant above it, so no piece may go into that air
 
         Terrain(int[] blocks, int height, int length, int width, List<String> palette, Table table, Options opts,
                 boolean[] editable) {
@@ -139,6 +140,7 @@ public final class Smoother {
             cur = new int[cols * 4];
             plantAbove = new boolean[cols];
             builtBelow = new boolean[cols];
+            underPlant = new boolean[cols];
             for (int c = 0; c < cols; c++) {
                 int top = -1;
                 for (int y = height - 1; y >= 0; y--) {
@@ -174,9 +176,14 @@ public final class Smoother {
                     }
                 }
                 plantAbove[c] = status[c] != NONE && sClip + 1 < height && cat[(sClip + 1) * cols + c] == DECOR;
-                // A shape that empties a quadrant empties it down to the bottom, where a lantern hangs from the block.
-                // Below the area nothing counts as built.
-                builtBelow[c] = status[c] != NONE && sClip > 0 && cat[(sClip - 1) * cols + c] == OTHER;
+                // A shape that empties a quadrant empties it down to the bottom, where a lantern or a loose plant hangs
+                // from the block. Below the area nothing counts as built.
+                builtBelow[c] = status[c] != NONE && sClip > 0
+                        && (cat[(sClip - 1) * cols + c] == OTHER || loosePlant((sClip - 1) * cols + c));
+                // Nothing goes into the air under a hanging plant: with a piece under it, the plant would count as
+                // standing, and the next smoothing could cut the block it hangs from.
+                underPlant[c] = status[c] != NONE && sClip + 2 < height && cat[(sClip + 1) * cols + c] == AIR
+                        && cat[(sClip + 2) * cols + c] == DECOR;
                 if ("keep".equals(opts.plants) && plantAbove[c] && status[c] == FREE) {
                     status[c] = FIXED;
                 }
@@ -187,11 +194,37 @@ public final class Smoother {
                 if (editable != null && !editable[c] && status[c] == FREE) {
                     status[c] = FIXED;
                 }
+                if (status[c] == FREE && looseBeside(s[c], z, x)) {
+                    status[c] = FIXED; // a loose plant on the block's side holds on to it
+                }
             }
         }
 
         int block(int y, int c) {
             return y * cols + c;
+        }
+
+        /**
+         * Whether block i is a loose plant: a plant that stands on nothing, such as a vine. Going down from it through
+         * plants, the first other block is air. The bottom of the area counts as something to stand on.
+         */
+        boolean loosePlant(int i) {
+            if (cat[i] != DECOR) {
+                return false;
+            }
+            for (int j = i - cols; j >= 0; j -= cols) {
+                if (cat[j] != DECOR) {
+                    return cat[j] == AIR;
+                }
+            }
+            return false;
+        }
+
+        /** Whether a loose plant is east, west, south or north of the block at height y in column (z, x). */
+        private boolean looseBeside(int y, int z, int x) {
+            int i = block(y, z * width + x);
+            return x > 0 && loosePlant(i - 1) || x + 1 < width && loosePlant(i + 1)
+                    || z > 0 && loosePlant(i - width) || z + 1 < length && loosePlant(i + width);
         }
     }
 
@@ -345,9 +378,10 @@ public final class Smoother {
                 }
             }
             can[materials][keep] = true;
-            boolean[] emptiesQuadrant = new boolean[k];
+            boolean[] emptiesQuadrant = new boolean[k], hasUpper = new boolean[k];
             for (int i = 0; i < k; i++) {
                 emptiesQuadrant[i] = configs.get(i).hasZero();
+                hasUpper[i] = !configs.get(i).upper().equals(Shapes.AIR);
             }
 
             double[] target = target(t, opts);
@@ -382,6 +416,9 @@ public final class Smoother {
                     }
                     if (t.builtBelow[c] && emptiesQuadrant[i]) {
                         allowed = false; // the block's bottom stays whole: only its top is smoothed
+                    }
+                    if (t.underPlant[c] && hasUpper[i]) {
+                        allowed = false;
                     }
                     allowed |= current; // the column as it is (also covers pieces from an earlier run)
                     if (current && currentChoice[c] < 0) {

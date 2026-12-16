@@ -312,6 +312,173 @@ class DirectionalTest {
     }
 
     /**
+     * A plant hangs under the front of a thick overhang, with air under it, as a vine does. Without the plant the west
+     * walls pass takes the front, and it could cut the front's lower half and leave the plant hanging under air. A block
+     * with a loose plant under it belongs to no wall pass, as a block with a lantern under it.
+     */
+    @Test
+    void aBlockOverAHangingPlantBelongsToNoWall() throws Exception {
+        Table table = TestTables.handMade();
+        int front = at(3, 7, 4);
+        int[] bare = overhang(false), hanging = overhang(false);
+        bare[at(3, 6, 4)] = SCENE.indexOf(AIR);
+        hanging[at(3, 6, 4)] = SCENE.indexOf(POPPY);
+        assertEquals(Directional.WEST, owners(bare, table)[front], "without the plant");
+        byte owner = owners(hanging, table)[front];
+        assertTrue(owner == Directional.UP || owner == Directional.DOWN || owner == -1,
+                "with a plant hanging under it: " + name(owner));
+    }
+
+    /**
+     * A plant on the east side of the plateau's edge, with air under it, as a vine on a cliff. Without the plant the
+     * tops take the edge, and could cut its top half away from the plant. With it, only the east walls pass may have
+     * the edge: that pass applies the plants option to the plant.
+     */
+    @Test
+    void aBlockWithALoosePlantBesideItBelongsOnlyToTheWallFacingIt() throws Exception {
+        Table table = TestTables.handMade();
+        int edge = at(7, 8, 2);
+        int[] vine = plateau();
+        vine[at(8, 8, 2)] = SCENE.indexOf(POPPY);
+        assertEquals(Directional.UP, owners(plateau(), table)[edge], "without the plant");
+        byte owner = owners(vine, table)[edge];
+        assertTrue(owner == Directional.EAST || owner == -1, "with a loose plant east of it: " + name(owner));
+    }
+
+    /** The plateau's corner with a loose plant east of it and one south of it: no pass may have it. */
+    @Test
+    void aBlockWithLoosePlantsOnTwoSidesBelongsToNoDirection() throws Exception {
+        Table table = TestTables.handMade();
+        int corner = at(7, 8, 4);
+        int[] vines = plateau();
+        vines[at(8, 8, 4)] = SCENE.indexOf(POPPY);
+        vines[at(7, 8, 5)] = SCENE.indexOf(POPPY);
+        assertEquals(Directional.UP, owners(plateau(), table)[corner], "without the plants");
+        assertEquals(-1, owners(vines, table)[corner], "with loose plants east and south of it");
+    }
+
+    /**
+     * A poppy standing on the lower block of the grass step, at the foot of the step's face. It stands on ground, so
+     * it isn't loose, and the blocks of the step keep the directions they have without it.
+     */
+    @Test
+    void aPlantStandingBesideAStepChangesNoOwner() throws Exception {
+        Table table = TestTables.handMade();
+        int[] withPoppy = step();
+        withPoppy[at(4, 5, 4)] = SCENE.indexOf(POPPY);
+        byte[] without = owners(step(), table), with = owners(withPoppy, table);
+        assertAll(
+                () -> assertEquals(name(without[at(5, 5, 4)]), name(with[at(5, 5, 4)]), "the block beside the poppy"),
+                () -> assertEquals(name(without[at(5, 6, 4)]), name(with[at(5, 6, 4)]), "the step's edge"));
+    }
+
+    /**
+     * A plant hangs on the west face of the grass step's edge, with air under it. Without the plants, the tops put a
+     * piece in that air at the foot of the step. With them, nothing goes there: the plant would then count as standing,
+     * and a later pass could cut the block it hangs from.
+     */
+    @Test
+    void nothingGoesUnderAHangingPlant() throws Exception {
+        Table table = TestTables.handMade();
+        assertNotEquals(AIR, state(smooth(step(), table), at(4, 5, 4)), "without the plants, a piece at the foot of the step");
+        Smoother.Result r = smooth(stepWithVines(), table);
+        List<String> under = new ArrayList<>();
+        for (int z = 0; z < L; z++) {
+            if (!AIR.equals(state(r, at(4, 5, z)))) {
+                under.add("z " + z + ": " + state(r, at(4, 5, z)));
+            }
+        }
+        assertEquals(List.of(), under, "pieces under a hanging plant");
+    }
+
+    /**
+     * The same rule in the top-only smoother. A piece under the plant would also matter at the next smoothing: there
+     * the plant would count as standing, so the tops could cut the step's edge it hangs from. So the scene is smoothed
+     * with the top-only smoother and then again in every direction: every plant still there keeps the edge whole.
+     */
+    @Test
+    void theTopOnlySmootherPutsNothingUnderAHangingPlant() throws Exception {
+        Table table = TestTables.handMade();
+        Options opts = new Options();
+        assertNotEquals(AIR, state(Smoother.smooth(step(), H, L, W, SCENE, table, opts, null, null), at(4, 5, 4)),
+                "without the plants, a piece at the foot of the step");
+        Smoother.Result once = Smoother.smooth(stepWithVines(), H, L, W, SCENE, table, opts, null, null);
+        Smoother.Result twice = Directional.smooth(once.blocks(), H, L, W, once.palette(), table, opts, null, null);
+        List<String> under = new ArrayList<>(), cut = new ArrayList<>();
+        for (int z = 0; z < L; z++) {
+            if (!AIR.equals(state(once, at(4, 5, z)))) {
+                under.add("z " + z + ": " + state(once, at(4, 5, z)));
+            }
+            if (POPPY.equals(state(twice, at(4, 6, z))) && table.kind3(state(twice, at(5, 6, z))).mask() != Octants.FULL) {
+                cut.add("z " + z + ": " + state(twice, at(5, 6, z)));
+            }
+        }
+        assertAll(
+                () -> assertEquals(List.of(), under, "pieces under a hanging plant"),
+                () -> assertEquals(List.of(), cut, "at the next smoothing, edges cut under a plant that stays"));
+    }
+
+    /**
+     * Plants hang from the west face of a grass lip, down past the hollow under it, to a cell beside the grass below the
+     * hollow, with air under them. The lip belongs to the west walls. With plants remove, where that pass cuts the lip
+     * it takes the plant in front of it and the plants hanging from it, down to the one that holds on to the grass
+     * beside it, which stays.
+     */
+    @Test
+    void aCutWallTakesTheLoosePlantAndWhatHangsFromIt() throws Exception {
+        Table table = TestTables.handMade();
+        Directional.Totals totals = new Directional.Totals();
+        Directional.World world = westWalls(vineUnderALip(), table, null, totals);
+        List<String> wrong = new ArrayList<>();
+        int cut = 0;
+        for (int z = 0; z < L; z++) {
+            if (GRASS.equals(state(world, at(5, 6, z)))) {
+                continue;
+            }
+            cut++;
+            String column = state(world, at(4, 6, z)) + ", " + state(world, at(4, 5, z)) + ", "
+                    + state(world, at(4, 4, z)) + ", " + state(world, at(4, 3, z));
+            if (!column.equals(AIR + ", " + AIR + ", " + AIR + ", " + POPPY)) {
+                wrong.add("z " + z + ": " + column);
+            }
+        }
+        int cutLips = cut;
+        assertAll(
+                () -> assertTrue(cutLips > 0, "the west walls cut the lip"),
+                () -> assertEquals(List.of(), wrong, "the plant column, top down, where the lip was cut"),
+                () -> assertEquals(cutLips, totals.plantsRemoved, "plants removed, counted per block changed"));
+    }
+
+    /**
+     * That scene with the plant cells at y 4 outside the mask: the west walls pass leaves the lip and the whole plant as
+     * they were, where without the mask it cuts the lip.
+     */
+    @Test
+    void aHangingPlantPartlyOutsideTheMaskStaysWhole() throws Exception {
+        Table table = TestTables.handMade();
+        int[] blocks = vineUnderALip();
+        boolean[] inside = new boolean[blocks.length];
+        Arrays.fill(inside, true);
+        for (int z = 0; z < L; z++) {
+            inside[at(4, 4, z)] = false;
+        }
+        Directional.World unmasked = westWalls(blocks, table, null, new Directional.Totals());
+        Directional.World masked = westWalls(blocks, table, inside, new Directional.Totals());
+        List<String> changed = new ArrayList<>();
+        for (int z = 0; z < L; z++) {
+            for (int i : new int[] {at(5, 6, z), at(4, 6, z), at(4, 5, z), at(4, 4, z), at(4, 3, z)}) {
+                if (!state(masked, i).equals(SCENE.get(blocks[i]))) {
+                    changed.add("z " + z + " y " + i / (W * L) + ": " + state(masked, i));
+                }
+            }
+        }
+        assertAll(
+                () -> assertTrue(IntStream.range(0, L).anyMatch(z -> !GRASS.equals(state(unmasked, at(5, 6, z)))),
+                        "without the mask, the west walls cut the lip"),
+                () -> assertEquals(List.of(), changed, "the lip and its plant"));
+    }
+
+    /**
      * That overhang without the lantern, and a chest on its lower layer: on the thin front, or on the block behind it
      * in place of the overhang's upper block, where only the underside is open. The undersides pass may not have
      * either block: no pass changes a block with something built on it.
@@ -399,6 +566,58 @@ class DirectionalTest {
     }
 
     /**
+     * Stone: a floor at y 0 to 2, and a plateau up to y 8 at x 0 to 7 and z 0 to 4, whose cliffs face east and south.
+     * Its corner at (7, 8, 4) has air above it, east of it and south of it.
+     */
+    private static int[] plateau() {
+        int[] blocks = new int[W * H * L];
+        for (int y = 0; y < H; y++) {
+            for (int z = 0; z < L; z++) {
+                for (int x = 0; x < W; x++) {
+                    boolean stone = y <= 2 || x <= 7 && z <= 4 && y <= 8;
+                    blocks[at(x, y, z)] = SCENE.indexOf(stone ? STONE : AIR);
+                }
+            }
+        }
+        return blocks;
+    }
+
+    /** The grass step with a plant hanging on the west face of its edge, at (4, 6, z), with air under it. */
+    private static int[] stepWithVines() {
+        int[] blocks = step();
+        for (int z = 0; z < L; z++) {
+            blocks[at(4, 6, z)] = SCENE.indexOf(POPPY);
+        }
+        return blocks;
+    }
+
+    /**
+     * Grass, the same at every z: west of x 5 its top is at y 1; from x 5 east it is at y 6 and one block higher every
+     * two blocks, but at x 5, y 4 and 5 are air, so the edge at y 6 is a lip over a hollow. Plants hang at x 4 from y 6
+     * down to y 3, the last beside the grass at (5, 3, z), with air under them.
+     */
+    private static int[] vineUnderALip() {
+        int[] blocks = new int[W * H * L];
+        for (int z = 0; z < L; z++) {
+            for (int x = 0; x < W; x++) {
+                int top = x < 5 ? 1 : 6 + (x - 5) / 2;
+                for (int y = 0; y <= top; y++) {
+                    blocks[at(x, y, z)] = SCENE.indexOf(x == 5 && (y == 4 || y == 5) ? AIR : GRASS);
+                }
+            }
+            for (int y = 3; y <= 6; y++) {
+                blocks[at(4, y, z)] = SCENE.indexOf(POPPY);
+            }
+        }
+        return blocks;
+    }
+
+    /** A direction's name, or "none". */
+    private static String name(byte owner) {
+        return owner < 0 ? "none" : DIRECTIONS[owner];
+    }
+
+    /**
      * A hill of stone under grass, W x H x HILL, a cone around the middle of the area: its top is at y 1 at the foot
      * and rises two blocks for every block towards the middle, up to y 8 ({@link #hillTop}). A poppy grows on every top.
      */
@@ -453,6 +672,20 @@ class DirectionalTest {
 
     private static String state(Smoother.Result r, int i) {
         return r.palette().get(r.blocks()[i]);
+    }
+
+    private static String state(Directional.World world, int i) {
+        return world.palette.get(world.blocks[i]);
+    }
+
+    /** The west walls pass alone on the blocks, with the directions owners gives them; the lip must be the pass's. */
+    private static Directional.World westWalls(int[] blocks, Table table, boolean[] editable, Directional.Totals totals) {
+        Directional.World world = new Directional.World(blocks, H, L, W, SCENE, table);
+        byte[] owner = Directional.owners(world, new Options());
+        assertEquals(Directional.WEST, owner[at(5, 6, 4)], "the lip belongs to the west walls");
+        new Directional.Pass(world, new Directional.Frame(Directional.WEST, W, H, L), new Options(), editable, owner,
+                WorkBudget.NONE).run(null, totals);
+        return world;
     }
 
     private static int surface(int[] blocks, int h, int l, int w, int x, int z) {
