@@ -3,7 +3,6 @@ package com.mcmiddleearth.architect.slabSmooth.core;
 import com.mcmiddleearth.architect.slabSmooth.core.Shapes.Config;
 import com.mcmiddleearth.architect.slabSmooth.core.Shapes.Piece;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -97,6 +96,9 @@ public final class Directional {
         final List<Table.Kind3> kinds = new ArrayList<>();
         final Map<String, Integer> index = new HashMap<>();
         final Table table;
+        /** Scratch for support(): made at the first call, then reused. Never returned. */
+        private boolean[] supportGround;
+        private int[] supportList;
 
         World(int[] blocks, int h, int l, int w, List<String> palette, Table table) {
             this.original = blocks;
@@ -166,19 +168,26 @@ public final class Directional {
         /** Ground that is part of the real terrain: a vertical run reaching the bottom of the area or at least
          *  min_thickness deep, and everything connected to it (so overhangs count, tree tops of leaf grass don't). */
         boolean[] support(int minThickness) {
-            boolean[] ground = new boolean[n];
+            if (supportGround == null) {
+                supportGround = new boolean[n];
+                supportList = new int[n];
+            }
+            boolean[] ground = supportGround;
+            int[] list = supportList;
             for (int i = 0; i < n; i++) {
                 ground[i] = ground(i);
             }
             boolean[] out = Smoother.supported(ground, h, l * w, minThickness);
-            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            // Only a supported block next to ground that isn't supported yet can start the spread. A block is
+            // marked before it is listed, so the list never holds more than n entries.
+            int size = 0;
             for (int i = 0; i < n; i++) {
-                if (out[i]) {
-                    queue.add(i);
+                if (out[i] && hasUnsupportedGroundNeighbour(i, ground, out)) {
+                    list[size++] = i;
                 }
             }
-            while (!queue.isEmpty()) {
-                int i = queue.poll();
+            for (int head = 0; head < size; head++) {
+                int i = list[head];
                 int x = i % w, z = (i / w) % l, y = i / (w * l);
                 for (int d = 0; d < 6; d++) {
                     int nx = x + Octants.DX[d], ny = y + Octants.DY[d], nz = z + Octants.DZ[d];
@@ -188,11 +197,26 @@ public final class Directional {
                     int j = at(nx, ny, nz);
                     if (ground[j] && !out[j]) {
                         out[j] = true;
-                        queue.add(j);
+                        list[size++] = j;
                     }
                 }
             }
             return out;
+        }
+
+        private boolean hasUnsupportedGroundNeighbour(int i, boolean[] ground, boolean[] out) {
+            int x = i % w, z = (i / w) % l, y = i / (w * l);
+            for (int d = 0; d < 6; d++) {
+                int nx = x + Octants.DX[d], ny = y + Octants.DY[d], nz = z + Octants.DZ[d];
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h || nz < 0 || nz >= l) {
+                    continue;
+                }
+                int j = at(nx, ny, nz);
+                if (ground[j] && !out[j]) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

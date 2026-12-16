@@ -209,25 +209,22 @@ public final class Smoother {
      *  terrain. */
     static boolean[] supported(boolean[] ground, int height, int cols, int minThickness) {
         boolean[] out = new boolean[ground.length];
-        int[] below = new int[ground.length];
-        int[] above = new int[ground.length];
-        for (int y = 0; y < height; y++) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                below[i] = ground[i] ? (y > 0 ? below[i - cols] : 0) + 1 : 0;
-            }
-        }
-        for (int y = height - 1; y >= 0; y--) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                above[i] = ground[i] ? (y + 1 < height ? above[i + cols] : 0) + 1 : 0;
-            }
-        }
-        for (int y = 0; y < height; y++) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                int run = below[i] + above[i] - 1;
-                out[i] = ground[i] && (run >= minThickness || below[i] == y + 1);
+        for (int c = 0; c < cols; c++) {
+            int y = 0;
+            while (y < height) {
+                if (!ground[y * cols + c]) {
+                    y++;
+                    continue;
+                }
+                int start = y;
+                while (y < height && ground[y * cols + c]) {
+                    y++;
+                }
+                if (start == 0 || y - start >= minThickness) {
+                    for (int k = start; k < y; k++) {
+                        out[k * cols + c] = true;
+                    }
+                }
             }
         }
         return out;
