@@ -104,8 +104,8 @@ biomeTuning:
 #    # kept where the ground under them changes.
 #    terrainCategories: [Terra]
 #    plantCategories: [Plant, Crop]
-#    # The largest difference in colour (0 to 441) between a terrain block and a piece with another texture that it
-#    # may use; 0: only pieces with its own texture.
+#    # The largest difference in look (colour and contrast) between a terrain block and a piece with another texture
+#    # that it may use; 0: only pieces with its own texture. There is no upper limit.
 #    lookTolerance: 10
 #    vanilla:
 #        # A client jar to read instead of downloading one.

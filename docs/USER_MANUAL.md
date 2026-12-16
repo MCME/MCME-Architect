@@ -2479,8 +2479,8 @@ commented lines are the defaults. Remove the `#` of the section line and of the 
 | `defaultPack` | `Human` | The pack for places outside every RP region, when the player's own pack is not known. Set it if your default pack has another name in `ServerResourcePacks`. |
 | `download` | `true` | Download the packs and the client jar (see [Packs, tables and downloads](#packs-tables-and-downloads)). |
 | `terrainCategories` | `[Terra]` | The inventory categories (`inventories/block/<pack>/*.yml`) that hold terrain. |
-| `plantCategories` | `[Plant, Crop]` | The inventory categories of plants, which are removed or kept where the ground under them changes. |
-| `lookTolerance` | `10` | The largest difference in colour (0 to 441) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture. |
+| `plantCategories` | `[Plant, Crop]` | The inventory categories of plants, which are removed or kept where the ground under them changes. `[]` is allowed and means no plants. |
+| `lookTolerance` | `10` | The largest difference in look (average colour and contrast) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture. There is no upper limit. A piece named after the block ("Continental Sand Slab" for "Continental Sand") may differ by up to 40, or by `lookTolerance` where that is higher. |
 | `vanilla.clientJar` | empty | A Minecraft client jar to read instead of downloading one. |
 | `brush.maxRadius` | `12` | The largest brush radius, at most 32. A larger `//size` is cut to it at every click. |
 | `selection.maxColumns` | `65536` | The most columns (x by z) a selection or area may read, with the margin that is read around it (5 blocks at the default settings), at most 1048576. |
@@ -2501,9 +2501,19 @@ slabSmooth:
         band: 3
 ```
 
-A value that cannot be used is left out with a warning in the log (it starts `slabSmooth in config.yml:`), and the
-default applies. A limit set above its highest value is cut to that value, with a warning too. A smoothing that needs
-more work than 100,000 surfaces in one pass stops too, and changes nothing.
+Every mistake in this section gets a line in the log, at the start and at every `/architect reload`. Each line starts
+`slabSmooth in config.yml:`. These mistakes get one:
+
+- A key that is not a setting, such as `selection.maxColums`. The line names the key and lists the settings that can be
+  used in its place, and the key is ignored. Under `defaults`, the line comes from the option check instead.
+- A value that cannot be used, such as `lookTolerance: high`, or a list or section that holds something else, such as
+  `brush: 12` or `terrain: moss` in an override. It is left out, and the default applies.
+- A limit set above its highest value. It is cut to that value.
+- An override for a pack that is not listed under `ServerResourcePacks`. The line lists the packs there are. The override
+  is kept, but nothing uses it. Pack names must match exactly, with the same capitals.
+
+A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line. A smoothing that needs more work than
+100,000 surfaces in one pass stops too, and changes nothing.
 
 #### Packs, tables and downloads
 

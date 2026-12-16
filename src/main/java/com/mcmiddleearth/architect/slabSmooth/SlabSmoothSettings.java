@@ -12,7 +12,8 @@ import java.util.function.Consumer;
 
 /**
  * The slabSmooth section of Architect's config.yml. A missing or bad value falls back to its default (a bad one is
- * reported), and a limit above its cap is cut to the cap (and reported); nothing here throws.
+ * reported), and a limit above its cap is cut to the cap (and reported); a key that is not a setting is reported and
+ * ignored. Nothing here throws.
  *
  * @param defaultPack     the pack used where no RP region or player pack decides
  * @param download        whether packs and the vanilla client jar may be downloaded
@@ -43,10 +44,24 @@ public record SlabSmoothSettings(String defaultPack, boolean download, List<Stri
     public static final SlabSmoothSettings DEFAULTS = new SlabSmoothSettings("Human", true, List.of("Terra"),
             List.of("Plant", "Crop"), 10, "", Map.of(), 12, 65536, 8_000_000L, 120, Map.of());
 
-    /** Reads the section (null: all defaults). warnings gets one line per value that had to be left out. */
+    private static final List<String> TOP_KEYS = List.of("defaultPack", "download", "terrainCategories", "plantCategories",
+            "lookTolerance", "vanilla", "overrides", "brush", "selection", "defaults");
+
+    /**
+     * Reads the section (null: all defaults). warnings gets one line per key that is not a setting and per value that
+     * had to be left out.
+     */
     public static SlabSmoothSettings from(ConfigurationSection section, Consumer<String> warnings) {
         if (section == null) {
             return DEFAULTS;
+        }
+        unknownKeys(section, "", TOP_KEYS, warnings);
+        for (String key : List.of("vanilla", "brush", "selection")) {
+            ConfigurationSection inside = sectionAt(section, key, key, warnings);
+            if (inside != null) {
+                unknownKeys(inside, key + ".", key.equals("vanilla") ? List.of("clientJar")
+                        : key.equals("brush") ? List.of("maxRadius") : List.of("maxColumns", "maxCells", "maxSeconds"), warnings);
+            }
         }
         String defaultPack = DEFAULTS.defaultPack;
         if (section.contains("defaultPack")) {
@@ -95,6 +110,31 @@ public record SlabSmoothSettings(String defaultPack, boolean download, List<Stri
                 defaults(section, warnings));
     }
 
+    /** One line for each key of the section that is not in known, with its path (prefix and key) and the known keys. */
+    private static void unknownKeys(ConfigurationSection section, String prefix, List<String> known, Consumer<String> warnings) {
+        for (String key : section.getKeys(false)) {
+            if (!known.contains(key)) {
+                warnings.accept(prefix + key + " is not a setting, so it is ignored (settings here: " + String.join(", ", known) + ")");
+            }
+        }
+    }
+
+    /**
+     * The section at key, or null where there is none. A key with nothing under it is quiet; one that holds a value
+     * instead of settings is reported, with the path it has in the file.
+     */
+    private static ConfigurationSection sectionAt(ConfigurationSection parent, String key, String path, Consumer<String> warnings) {
+        Object value = parent.get(key);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof ConfigurationSection inside) {
+            return inside;
+        }
+        warnings.accept(path + " must hold settings of its own, not '" + value + "'; left out");
+        return null;
+    }
+
     /**
      * A limit: missing falls back quietly; a number below 1, a fraction or text falls back with a warning; a number
      * above its cap is cut to the cap, with a warning.
@@ -116,7 +156,7 @@ public record SlabSmoothSettings(String defaultPack, boolean download, List<Stri
     }
 
     private static Map<String, PackOverride> overrides(ConfigurationSection section, Consumer<String> warnings) {
-        ConfigurationSection all = section.getConfigurationSection("overrides");
+        ConfigurationSection all = sectionAt(section, "overrides", "overrides", warnings);
         if (all == null) {
             return Map.of();
         }
@@ -127,8 +167,15 @@ public record SlabSmoothSettings(String defaultPack, boolean download, List<Stri
                 warnings.accept("overrides." + pack + " must list terrain, exclude or pairs; left out");
                 continue;
             }
+            String path = "overrides." + pack;
+            unknownKeys(o, path + ".", List.of("terrain", "exclude", "pairs"), warnings);
+            for (String key : List.of("terrain", "exclude")) {
+                if (o.get(key) != null && !o.isList(key)) {
+                    warnings.accept(path + "." + key + " must be a list of inventory keys; left out");
+                }
+            }
             Map<String, List<String>> pairs = new TreeMap<>();
-            ConfigurationSection p = o.getConfigurationSection("pairs");
+            ConfigurationSection p = sectionAt(o, "pairs", path + ".pairs", warnings);
             if (p != null) {
                 for (String key : p.getKeys(false)) {
                     pairs.put(key, p.isList(key) ? List.copyOf(p.getStringList(key)) : List.of(p.getString(key, "")));
@@ -141,7 +188,7 @@ public record SlabSmoothSettings(String defaultPack, boolean download, List<Stri
     }
 
     private static Map<String, String> defaults(ConfigurationSection section, Consumer<String> warnings) {
-        ConfigurationSection d = section.getConfigurationSection("defaults");
+        ConfigurationSection d = sectionAt(section, "defaults", "defaults", warnings);
         if (d == null) {
             return Map.of();
         }

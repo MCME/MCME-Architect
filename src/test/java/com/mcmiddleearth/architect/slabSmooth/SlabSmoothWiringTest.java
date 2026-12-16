@@ -42,6 +42,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -420,6 +421,36 @@ class SlabSmoothWiringTest {
             plugin.getConfig().set("slabSmooth.defaults", null);
             plugin.saveConfig();
             server.dispatchCommand(console, "architect reload");
+        }
+    }
+
+    // An override for a pack that does not exist is kept in the settings, but the log says nothing will use it.
+    @Test
+    void anOverrideForAPackThatDoesNotExistIsReportedAtStartAndAtReload() {
+        String line = "slabSmooth in config.yml: overrides.Nowhere: there is no pack of that name (packs: "
+                + FakePackSources.PACK + "), so it is ignored";
+        plugin.getConfig().set("slabSmooth.overrides.Nowhere.exclude", List.of("x"));
+        plugin.saveConfig();
+        try {
+            useFakes();
+            assertEquals(1, logged.stream().filter(r -> line.equals(r.getMessage())).count(), "at the start: " + messages());
+            assertEquals(Level.WARNING, logged.stream().filter(r -> line.equals(r.getMessage())).findFirst().orElseThrow().getLevel());
+            assertTrue(SlabSmooth.parts().settings().overrides().containsKey("Nowhere"), "still kept");
+            logged.clear();
+
+            server.dispatchCommand(console, "architect reload");
+
+            assertEquals(1, logged.stream().filter(r -> line.equals(r.getMessage())).count(), "at the reload: " + messages());
+        } finally {
+            plugin.getConfig().set("slabSmooth.overrides", null);
+            plugin.saveConfig();
+            server.dispatchCommand(console, "architect reload");
+        }
+    }
+
+    private List<String> messages() {
+        synchronized (logged) {
+            return logged.stream().map(LogRecord::getMessage).toList();
         }
     }
 

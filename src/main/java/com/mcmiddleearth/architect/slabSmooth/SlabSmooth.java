@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
@@ -278,8 +279,12 @@ public final class SlabSmooth {
 
     /** @param before the parts this replaces, or null at the start: the players' options carry over from them */
     private static Parts parts(JavaPlugin owner, Services given, Parts before) {
-        SlabSmoothSettings settings = SlabSmoothSettings.from(owner.getConfig().getConfigurationSection("slabSmooth"),
-                warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning));
+        Consumer<String> warn = warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning);
+        SlabSmoothSettings settings = SlabSmoothSettings.from(owner.getConfig().getConfigurationSection("slabSmooth"), warn);
+        List<String> known = given.sources().packs();
+        settings.overrides().keySet().stream().filter(pack -> !known.contains(pack)).forEach(pack -> warn.accept("overrides." + pack
+                + ": there is no pack of that name (packs: " + (known.isEmpty() ? "none" : String.join(", ", known))
+                + "), so it is ignored"));
         Options defaults = new Options();
         settings.defaults().forEach(defaults::set); // each was checked when the settings were read
         Packs packs = new Packs(owner.getLogger(), owner.getDataFolder().toPath().resolve("slabSmooth"), settings,
