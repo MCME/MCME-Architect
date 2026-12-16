@@ -70,18 +70,9 @@ public final class Directional {
         Totals totals = new Totals();
         for (int dir : ORDER) {
             budget.checkTime();
-            Pass pass = new Pass(world, new Frame(dir, width, height, length), opts, editable, owner, false, budget);
+            Pass pass = new Pass(world, new Frame(dir, width, height, length), opts, editable, owner, budget);
             pass.run(log, totals);
         }
-        return totals.result(world);
-    }
-
-    /** Tops only, topmost surface per column, with the top-only smoother's ground rules: must match it exactly. */
-    static Smoother.Result smoothTopsLikePrototype(int[] blocks, int height, int length, int width, List<String> palette,
-                                                   Table table, Options opts) {
-        World world = new World(blocks, height, length, width, palette, table);
-        Totals totals = new Totals();
-        new Pass(world, new Frame(UP, width, height, length), opts, null, null, true, WorkBudget.NONE).run(null, totals);
         return totals.result(world);
     }
 
@@ -504,7 +495,6 @@ public final class Directional {
         final Frame f;
         final Options opts;
         final boolean[] editable; // null, or per world block whether it may change
-        final boolean prototype; // the top-only smoother's ground rules (topmost surface only, vertical-run ground)
         final WorkBudget budget;
         final int cols;
         final int[] frameToWorld;
@@ -523,21 +513,20 @@ public final class Directional {
         int[][] lineNodes;    // nodes per line, highest first
         int[][] links;        // per node, per neighbour offset (dz, dx index): neighbour node or -1
 
-        Pass(World world, Frame f, Options opts, boolean[] editable, byte[] owner, boolean prototype,
+        Pass(World world, Frame f, Options opts, boolean[] editable, byte[] owner,
              WorkBudget budget) {
             this.budget = budget;
             this.world = world;
             this.f = f;
             this.opts = opts;
             this.editable = editable;
-            this.prototype = prototype;
             cols = f.fw * f.fl;
             int fn = cols * f.fh;
             frameToWorld = new int[fn];
             cat = new byte[fn];
             mat = new short[fn];
-            boolean[] ground = new boolean[fn];
-            boolean[] supported = prototype ? null : world.support(opts.minThickness);
+            isGround = new boolean[fn];
+            boolean[] supported = world.support(opts.minThickness);
             for (int fy = 0; fy < f.fh; fy++) {
                 for (int fz = 0; fz < f.fl; fz++) {
                     for (int fx = 0; fx < f.fw; fx++) {
@@ -546,21 +535,10 @@ public final class Directional {
                         frameToWorld[fi] = wi;
                         Table.Kind3 k = world.kind(wi);
                         int category = k.category();
-                        if (category == PIECE && prototype && fill(f.toFrame(k.mask())) == null) {
-                            category = OTHER; // the top-only smoother has no top slabs or upside-down stairs
-                        }
                         cat[fi] = (byte) category;
                         mat[fi] = (short) k.material();
-                        ground[fi] = category == TERRAIN || category == PIECE;
+                        isGround[fi] = (category == TERRAIN || category == PIECE) && supported[wi];
                     }
-                }
-            }
-            if (prototype) {
-                isGround = Smoother.supported(ground, f.fh, cols, opts.minThickness);
-            } else {
-                isGround = new boolean[fn];
-                for (int fi = 0; fi < fn; fi++) {
-                    isGround[fi] = ground[fi] && supported[frameToWorld[fi]];
                 }
             }
             findNodes(owner);
@@ -584,9 +562,6 @@ public final class Directional {
                     if (isGround[block(y, c)] && (y + 1 == f.fh || !isGround[block(y + 1, c)])) {
                         here.add(found.size());
                         found.add(new int[] {c, y});
-                        if (prototype) {
-                            break;
-                        }
                     }
                 }
                 lineNodes[c] = here.stream().mapToInt(Integer::intValue).toArray();
@@ -636,7 +611,7 @@ public final class Directional {
                 // A shape that empties a quadrant empties it down to the bottom, where a lantern hangs from the block.
                 // Below the area nothing counts as built.
                 builtBelow[k] = f.dir == UP && top > 0 && cat[block(top - 1, c)] == OTHER;
-                mayAdd[k] = prototype ? ADD_ANY : top + 1 < f.fh ? roomFor(frameToWorld[block(top + 1, c)]) : ADD_NONE;
+                mayAdd[k] = top + 1 < f.fh ? roomFor(frameToWorld[block(top + 1, c)]) : ADD_NONE;
                 if ("keep".equals(opts.plants) && top + 1 < f.fh && cat[block(top + 1, c)] == DECOR) {
                     status[k] = FIXED;
                 }
@@ -645,7 +620,7 @@ public final class Directional {
                     status[k] = FIXED;
                 }
                 int wi = frameToWorld[sb];
-                if (owner != null && owner[wi] != f.dir) {
+                if (owner[wi] != f.dir) {
                     status[k] = FIXED;
                 }
                 if (editable != null && (!editable[wi] || top + 1 < f.fh && !editable[frameToWorld[block(top + 1, c)]])) {

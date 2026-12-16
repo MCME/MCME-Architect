@@ -195,7 +195,7 @@ class DirectionalTest {
         Directional.World world = new Directional.World(withChest, H, L, W, SCENE, table);
         byte[] owner = Directional.owners(world, new Options());
         owner[edge] = Directional.WEST;
-        new Directional.Pass(world, new Directional.Frame(Directional.WEST, W, H, L), new Options(), null, owner, false,
+        new Directional.Pass(world, new Directional.Frame(Directional.WEST, W, H, L), new Options(), null, owner,
                 WorkBudget.NONE).run(null, new Directional.Totals());
         assertEquals(Octants.SLAB, table.kind3(world.palette.get(world.blocks[edge])).mask(),
                 "the block under the chest, after the west walls pass owning it");
