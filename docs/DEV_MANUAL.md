@@ -978,7 +978,8 @@ blocks.
 - An `RpRegion` has a name, a pack, a weight and a WorldEdit `Region` (cuboid, cylinder, ellipsoid or polygonal). It
   is saved as `regions/<name>.reg`.
 - `RpManager.init` clears the regions and loads each file with a task that starts 200 ticks later and tries again each
-  second, up to ten times, until the region's world exists.
+  second, up to ten times, until the region's world exists. `RpManager.areRegionsLoading` is true until every file has its
+  region or its last try; a command that finds no region then says that the regions are still being loaded.
 - `RPSwitchTask` calls `RpManager.setRpRegion(player)` for every online player each second. For a player with automatic
   switching on, it finds the region with the highest weight at the player's location; when that differs from the last
   one, it sends the region's pack.

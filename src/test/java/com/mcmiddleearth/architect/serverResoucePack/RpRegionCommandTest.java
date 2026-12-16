@@ -26,6 +26,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -213,6 +214,86 @@ class RpRegionCommandTest {
         assertTrue(sent.stream().anyMatch(json -> json.contains("\"/" + command + " 2\"")), "sent " + sent);
     }
 
+    // ---- no silent answers
+
+    @Test
+    void deletingARegionSaysSo() {
+        region("Edoras", cuboid());
+
+        assertEquals(1, matching(answersTo(player(DELETE), "rp remove Edoras"), "Removed RP region Edoras.").size());
+    }
+
+    // A folder of the file's name, with something in it, can't be deleted as a file.
+    @Test
+    void aRegionWhoseFileCannotBeDeletedIsNotCalledRemoved() throws Exception {
+        region("Edoras", cuboid());
+        File file = file("Edoras"), inside = new File(file, "inside");
+        assertTrue(file.delete() && file.mkdir() && inside.createNewFile(), "the file can't be deleted");
+        try {
+            List<String> answers = answersTo(player(DELETE), "rp remove Edoras");
+
+            assertEquals(List.of(), matching(answers, "Removed RP region"), "told it is removed");
+            assertEquals(1, matching(answers, "file couldn't be deleted").size(), "told what went wrong, but got " + answers);
+            assertTrue(log.stream().anyMatch(line -> line.contains("Edoras") && line.contains("couldn't be deleted")),
+                    "the log says it too: " + log);
+        } finally {
+            assertTrue(inside.delete() && file.delete(), "cleaned up");
+        }
+    }
+
+    @Test
+    void anEmptyListSaysWhy() {
+        PlayerMock editor = player(REGIONS);
+
+        List<String> none = answersTo(editor, "rp list");
+        region("Edoras", cuboid());
+        List<String> noMatch = answersTo(editor, "rp list Moria");
+
+        assertEquals(1, none.size(), "one line, but got " + none);
+        assertTrue(none.get(0).contains("There are no RP regions on this server."), "got " + none);
+        assertEquals(1, noMatch.size(), "one line, but got " + noMatch);
+        assertTrue(noMatch.get(0).contains("No RP region has \"Moria\" in its name."), "got " + noMatch);
+    }
+
+    // Architect loads the regions 10 seconds after a start or a reload, and tries up to 10 times to find a region's world.
+    @Test
+    void whileTheRegionsLoadTheAnswersSayThat() throws Exception {
+        File file = file("Edoras");
+        Files.writeString(file.toPath(), "rpRegion:\n  name: Edoras\n  weight: 1\n  rp: Human\n  region:\n    world: nowhere\n"
+                + "    type: CuboidRegion\n    minimumPoint: 0,1,2\n    maximumPoint: 5,6,7\n");
+        PlayerMock staff = player(DELETE);
+        try {
+            RpManager.init();
+
+            for (String command : List.of("rp list", "rp list Edoras", "rp edit Edoras", "rp remove Edoras")) {
+                List<String> answers = answersTo(staff, command);
+                assertEquals(1, answers.size(), command + " gives one line, but got " + answers);
+                assertTrue(answers.get(0).contains("still being loaded"), command + ": " + answers);
+            }
+            region("Meduseld", cuboid());
+            assertEquals(List.of("Meduseld"), regionsIn(answersTo(staff, "rp list")), "what is loaded is listed");
+            RpManager.removeRegion("Meduseld");
+
+            server.getScheduler().performTicks(200 + 10 * 20);
+
+            assertEquals(1, matching(answersTo(staff, "rp list"), "There are no RP regions").size(), "after the last try");
+            assertEquals(1, matching(answersTo(staff, "rp edit Edoras"), "No rp region with that name found").size());
+        } finally {
+            Files.deleteIfExists(file.toPath());
+        }
+    }
+
+    @Test
+    void aClickOnARegionInTheListOpensItsEditor() {
+        region("Edoras", cuboid());
+
+        List<String> entries = matching(answersTo(player(REGIONS), "rp list"), "/rp edit Edoras");
+
+        assertEquals(1, entries.size(), "the region's line");
+        assertTrue(entries.get(0).contains("run_command") && !entries.get(0).contains("suggest_command"),
+                "the click runs the command, but got " + entries);
+    }
+
     // ---- the log
 
     @Test
@@ -378,6 +459,10 @@ class RpRegionCommandTest {
         }
         answers.addAll(tellraw);
         return answers;
+    }
+
+    private static List<String> matching(List<String> answers, String part) {
+        return answers.stream().filter(line -> line.contains(part)).toList();
     }
 
     // The regions named in a list, by the command a click on them runs.

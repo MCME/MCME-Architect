@@ -1748,10 +1748,10 @@ To make a region:
 
 | Command | What it does |
 |---|---|
-| `/rp list [filter] [page]` | Lists the regions, or those whose name contains `filter`. Click a name to edit that region. |
+| `/rp list [filter] [page]` | Lists the regions, or those whose name contains `filter`. Click a name to open its editor. When there is nothing to list, it says why. |
 | `/rp create <name>` | Makes a region from your WorldEdit selection and opens the editor. |
 | `/rp edit <name>` | Opens the editor for a region. |
-| `/rp remove <name>` | Deletes a region. It gives no reply when it worked. |
+| `/rp remove <name>` | Deletes a region, and says `Removed RP region <name>.` If it says that the file couldn't be deleted, the region comes back at the next restart or reload. |
 
 In the editor, type these words in chat, without a `/`. What you type there does not reach public chat.
 
@@ -1955,7 +1955,8 @@ world. `/rp check`, the release commands and region switching keep working.
 
 **Good to know**
 
-- After `/architect reload`, regions come back after about 10 seconds.
+- After a restart or `/architect reload`, regions come back after about 10 seconds. Until then `/rp list`, `/rp edit` and
+  `/rp remove` answer `The RP regions are still being loaded. Try again in a few seconds.` Players keep the pack they have.
 - Each region is a file: `plugins/MCME-Architect/regions/<name>.reg`.
 - Error replies of `/rp` point to Architect's own log, in `plugins/MCME-Architect/logs/`.
 

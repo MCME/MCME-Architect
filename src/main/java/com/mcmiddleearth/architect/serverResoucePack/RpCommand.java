@@ -39,6 +39,8 @@ import org.bukkit.scheduler.BukkitRunnable;
  */
 public class RpCommand extends AbstractArchitectCommand {
 
+    private static final String REGIONS_LOADING = "The RP regions are still being loaded. Try again in a few seconds.";
+
     @Override
     public boolean onCommand(CommandSender cs, Command cmd, String c, String[] args) {
         if(args.length>0 && args[0].equalsIgnoreCase("release")
@@ -305,8 +307,13 @@ public class RpCommand extends AbstractArchitectCommand {
                     message.addSimple(ChatColor.AQUA+PluginData.getMessageUtil().getNOPREFIX()+"- ");
                     message.addClickable(ChatColor.BLUE+areaName,"/rp edit "+areaName);
                     message.addSimple(ChatColor.AQUA+".");
+                    message.setRunDirect(); // a click opens the editor, without Enter
                     messages.add(message);
                 }
+            }
+            if(messages.isEmpty()) {
+                sendNoRegionsMessage(cs, selection);
+                return true;
             }
             PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, messages, ("/rp list "+selection).trim(), page);
             return true;
@@ -370,6 +377,13 @@ public class RpCommand extends AbstractArchitectCommand {
                     }
                     RpManager.removeRegion(region.getName());
                     RpRegionLog.removed(cs, region);
+                    if(RpManager.regionFileExists(region.getName())) {
+                        PluginData.getMessageUtil().sendErrorMessage(cs, "RP region "+region.getName()
+                                +" is off for now, but its file couldn't be deleted. It comes back at the next restart"
+                                +" or reload; ask an admin to check Architect's log.");
+                    } else {
+                        PluginData.getMessageUtil().sendInfoMessage(cs, "Removed RP region "+region.getName()+".");
+                    }
                     return true;
                 case "list":
                     
@@ -573,7 +587,16 @@ public class RpCommand extends AbstractArchitectCommand {
     }
 
     private void sendNoRegionFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No rp region with that name found.");
+        PluginData.getMessageUtil().sendErrorMessage(cs, RpManager.areRegionsLoading()
+                ? REGIONS_LOADING : "No rp region with that name found.");
+    }
+
+    /** Why /rp list, with this filter or with none (""), has nothing to show. */
+    private void sendNoRegionsMessage(CommandSender cs, String filter) {
+        String why = RpManager.areRegionsLoading() ? REGIONS_LOADING
+                : filter.isEmpty() || RpManager.getRegions().isEmpty() ? "There are no RP regions on this server."
+                : "No RP region has \""+filter+"\" in its name.";
+        PluginData.getMessageUtil().sendInfoMessage(cs, why);
     }
     
 }
