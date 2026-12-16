@@ -286,11 +286,11 @@ public class RpCommand extends AbstractArchitectCommand {
         }
         if(args.length>0 && (args[0].equalsIgnoreCase("list"))
                 && PluginData.hasPermission(cs,Permission.RESOURCE_PACK_REGIONS)) {
-            int pageIndex = 0;
+            int pageIndex = 1;
             String selection = "";
             if(args.length>1 && (!NumericUtil.isInt(args[1]))) {
                 selection = args[1];
-                pageIndex = 1;
+                pageIndex = 2;
             }
             int page = 1;
             if(args.length>pageIndex && NumericUtil.isInt(args[pageIndex])) {
@@ -308,7 +308,7 @@ public class RpCommand extends AbstractArchitectCommand {
                     messages.add(message);
                 }
             }
-            PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, messages, "/rp list "+selection, page);
+            PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, messages, ("/rp list "+selection).trim(), page);
             return true;
         }
         if(args.length>0 && (args[0].equalsIgnoreCase("edit")
@@ -557,7 +557,7 @@ public class RpCommand extends AbstractArchitectCommand {
                                        {"/rp reset","",": Switches automatic RP switching on and loads the RP of your region."},
                                        {"/rp client ","<type>",": Sets your client type, such as vanilla, sodium or lite."},
                                        {"/rp variant ","<name>",": Sets your variant, such as light or footprints."},
-                                       {"/rp list ","[filter]",": Lists the RP regions (region editors)."},
+                                       {"/rp list ","[filter] [page]",": Lists the RP regions (region editors)."},
                                        {"/rp create ","<region>",": Makes an RP region from your WE selection (region editors)."},
                                        {"/rp edit ","<region>",": Opens the editor of an RP region (region editors)."},
                                        {"/rp remove ","<region>",": Deletes an RP region (admins)."},

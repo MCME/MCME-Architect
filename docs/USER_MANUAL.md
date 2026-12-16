@@ -1748,7 +1748,7 @@ To make a region:
 
 | Command | What it does |
 |---|---|
-| `/rp list [filter]` | Lists the regions, or those whose name contains `filter`. Click a name to edit that region. |
+| `/rp list [filter] [page]` | Lists the regions, or those whose name contains `filter`. Click a name to edit that region. |
 | `/rp create <name>` | Makes a region from your WorldEdit selection and opens the editor. |
 | `/rp edit <name>` | Opens the editor for a region. |
 | `/rp remove <name>` | Deletes a region. It gives no reply when it worked. |
@@ -1785,7 +1785,6 @@ a world where `/rp` is switched on, and the server needs WorldEdit.
 - A polygon made with `/rp create` starts at Y 0, so it misses anything below that: use `setminy` for deep builds.
   `setborder` keeps the heights of your selection.
 - Region names are case-sensitive, and `create`, `edit` and `remove` must be typed in lower case.
-- `/rp list` only ever shows its first page. In a long list, add a filter word.
 
 ### Releasing a pack
 
@@ -3504,7 +3503,7 @@ for example `/mcme-architect:undo`, which helps when another plugin has a comman
 | `/parrot` | `/parrot` | Removes the parrots from your shoulders. | none | [Seeing and moving](#seeing-and-moving) |
 | `/rp` | `/rp <pack> [-force]`, `/rp check`, `/rp auto [off]`, `/rp reset`, `/rp client <type>`, `/rp variant <name>`, `/rp help [page]` | Switches your resource pack and your pack settings; `check` names the pack for your spot. | `architect.resourcePackSwitcher` (`check` needs none) | [Resource packs](#resource-packs) |
 | `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
-| `/rp` (regions) | `/rp list [filter]`, `/rp create\|edit\|remove <region>` | Lists, makes, edits and deletes RP regions. | `architect.resourcePackRegions`; `remove` needs `architect.resourcePackRegions.delete` | [Resource pack regions](#resource-pack-regions) |
+| `/rp` (regions) | `/rp list [filter] [page]`, `/rp create\|edit\|remove <region>` | Lists, makes, edits and deletes RP regions. | `architect.resourcePackRegions`; `remove` needs `architect.resourcePackRegions.delete` | [Resource pack regions](#resource-pack-regions) |
 | `/biometune` | `/biometune [edit] [biome\|here]`, `info`, `set`, `unset`, `copy`, `undo`, `revert`, `status`, `preview`, `spares`, `claim`, `label` | Live biome tuning: the editor and its commands. | `architect.biomeTune` | [Biome tuning](#biome-tuning) |
 | `/biometune` (save, publish, admin) | `/biometune save <biome>`; `/biometune publish [world\|server]`, `/biometune preview <player>`; `/biometune spares add <count>`, `selftest [biome]`, `debug …` | Writes a biome to its datapack file; refreshes other players; admin tools. | `architect.biomeTune.save` for `save`; `architect.biomeTune.publish` for `publish` and `preview <player>`; `architect.biomeTune.admin` for the rest | [Biome tuning](#biome-tuning) |
 | `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`; `selection`, `brush` and `area` need only their own node (`architect.slabSmooth.selection`, `.brush`, `.area`), and `set blocks all` also needs `.allBlocks` | [Terrain smoothing](#terrain-smoothing) |

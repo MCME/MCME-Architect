@@ -5,6 +5,8 @@ import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.world.World;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterAll;
@@ -135,6 +137,50 @@ class RpRegionCommandTest {
         assertNotNull(RpManager.getRegion("Edoras"), "the region stays");
     }
 
+    // ---- the pages of /rp list
+
+    @Test
+    void theListHasMorePages() {
+        for (int i = 0; i < 12; i++) {
+            region("Zone" + (char) ('a' + i), cuboid());
+        }
+        region("Other", cuboid());
+        PlayerMock editor = player(REGIONS);
+
+        List<String> all = new ArrayList<>(regionsIn(answersTo(editor, "rp list")));
+        assertEquals(10, all.size(), "the first page: " + all);
+        all.addAll(regionsIn(answersTo(editor, "rp list 2")));
+        assertEquals(13, all.stream().distinct().count(), "the second page has the other regions: " + all);
+
+        List<String> zones = new ArrayList<>(regionsIn(answersTo(editor, "rp list Zone")));
+        zones.addAll(regionsIn(answersTo(editor, "rp list Zone 2")));
+        assertEquals(12, zones.stream().distinct().count(), "a filter keeps its pages: " + zones);
+        assertTrue(zones.stream().allMatch(name -> name.startsWith("Zone")), "and filters them all: " + zones);
+    }
+
+    // PluginUtils sends the button as a chat component, and before 2.0.5 with tellraw.
+    @ParameterizedTest
+    @ValueSource(strings = {"rp list", "rp list Zone"})
+    void theNextButtonAsksForTheNextPage(String command) {
+        for (int i = 0; i < 12; i++) {
+            region("Zone" + (char) ('a' + i), cuboid());
+        }
+        PlayerMock editor = player(REGIONS);
+        while (editor.nextComponentMessage() != null) {
+            // what came before this command
+        }
+
+        tellraw.clear();
+
+        editor.performCommand(command);
+
+        List<String> sent = new ArrayList<>(tellraw);
+        for (Component message = editor.nextComponentMessage(); message != null; message = editor.nextComponentMessage()) {
+            sent.add(GsonComponentSerializer.gson().serialize(message));
+        }
+        assertTrue(sent.stream().anyMatch(json -> json.contains("\"/" + command + " 2\"")), "sent " + sent);
+    }
+
     // ---- helpers
 
     // Saves and adds a region, as /rp create does.
@@ -192,5 +238,17 @@ class RpRegionCommandTest {
         }
         answers.addAll(tellraw);
         return answers;
+    }
+
+    // The regions named in a list, by the command a click on them runs.
+    private static List<String> regionsIn(List<String> answers) {
+        List<String> names = new ArrayList<>();
+        for (String answer : answers) {
+            var matcher = java.util.regex.Pattern.compile("/rp edit (\\w+)").matcher(answer);
+            while (matcher.find()) {
+                names.add(matcher.group(1));
+            }
+        }
+        return names.stream().distinct().toList();
     }
 }
