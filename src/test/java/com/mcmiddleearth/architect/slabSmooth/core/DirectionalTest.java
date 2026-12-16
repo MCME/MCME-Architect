@@ -509,6 +509,79 @@ class DirectionalTest {
     }
 
     /**
+     * A vine hangs from a ledge one block thick, past a step below it. Where the walls cut the ledge they take the vine
+     * cell in front of it, and the cells under it go too unless something that was there before the smoothing holds
+     * them: a piece the smoothing has just put beside one doesn't. Afterwards no cell of the vine hangs from nothing.
+     */
+    @Test
+    void noEndOfAVineIsLeftInTheAir() throws Exception {
+        Table table = TestTables.handMade();
+        int[] blocks = ledgeWithAVine();
+        Smoother.Result r = smooth(blocks, table);
+        assertTrue(r.report().changedColumns() > 0, "something changed");
+        List<String> loose = new ArrayList<>();
+        for (int y = 6; y <= 8; y++) {
+            if (POPPY.equals(state(r, at(6, y, 4))) && !held(blocks, r, table, 6, y, 4)) {
+                loose.add("y " + y + ": " + column(r, 6, 4));
+            }
+        }
+        assertEquals(List.of(), loose, "vine cells that hang from nothing");
+    }
+
+    /**
+     * Stone: a wall at x 0 to 4 up to y 8; at x 5, a ledge one block thick at y 8 and a step from y 0 to 5, at every z.
+     * A vine hangs at x 6, z 4, from y 8 down to y 6, with air under it.
+     */
+    private static int[] ledgeWithAVine() {
+        int[] blocks = new int[W * H * L];
+        for (int z = 0; z < L; z++) {
+            for (int y = 0; y <= 8; y++) {
+                for (int x = 0; x <= 5; x++) {
+                    if (x <= 4 || y == 8 || y <= 5) {
+                        blocks[at(x, y, z)] = SCENE.indexOf(STONE);
+                    }
+                }
+            }
+        }
+        for (int y = 6; y <= 8; y++) {
+            blocks[at(6, y, 4)] = SCENE.indexOf(POPPY);
+        }
+        return blocks;
+    }
+
+    /**
+     * Whether the plant at (x, y, z) in the result has a hold: going up through the plants of its column, one of them
+     * has a block beside it, or the last has a block over it, that was neither air nor a plant before and still isn't.
+     */
+    private static boolean held(int[] blocks, Smoother.Result r, Table table, int x, int y, int z) {
+        for (int yy = y; yy < H && POPPY.equals(state(r, at(x, yy, z))); yy++) {
+            int[][] around = {{x - 1, yy, z}, {x + 1, yy, z}, {x, yy, z - 1}, {x, yy, z + 1}, {x, yy + 1, z}};
+            for (int[] c : around) {
+                if (c[0] >= 0 && c[0] < W && c[2] >= 0 && c[2] < L && c[1] < H) {
+                    int j = at(c[0], c[1], c[2]);
+                    if (solid(table, SCENE.get(blocks[j])) && solid(table, state(r, j))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean solid(Table table, String state) {
+        int category = table.kind3(state).category();
+        return category != Table.AIR && category != Table.DECOR;
+    }
+
+    private static String column(Smoother.Result r, int x, int z) {
+        List<String> out = new ArrayList<>();
+        for (int y = 8; y >= 5; y--) {
+            out.add(state(r, at(x, y, z)));
+        }
+        return String.join(", ", out);
+    }
+
+    /**
      * In the top-only smoother nothing is read below the selection, so a plant on the lowest layer is mostly grass. A
      * plant column that reaches the bottom of the area is loose there only when it is 3 or more blocks high. In the
      * hole of the grass slope, plants 2 high don't change what happens to the low top beside them; plants 4 high keep

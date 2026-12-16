@@ -306,6 +306,105 @@ class AlgorithmPropertiesTest {
     }
 
     /**
+     * A vine cell left under a taken one keeps a hold of its own. On rough cliffs with vines ({@link #roughCliffs}), in
+     * every direction and in tiles, with and without a mask that leaves the lowest layers out, plants remove: where a
+     * plant cell was taken and the cell straight under it is still a plant, that cell has a block on one of its four
+     * sides that was neither air nor a plant before the smoothing, and still isn't. A piece the smoothing put there
+     * doesn't hold it.
+     */
+    @Test
+    void aVineCellLeftUnderATakenOneHasAHoldOfItsOwn() {
+        List<String> loose = new ArrayList<>();
+        Map<String, Integer> takenPerPath = new LinkedHashMap<>();
+        for (long seed = 1; seed <= 3; seed++) {
+            GoldenScenes.Scene s = roughCliffs(seed);
+            int cols = s.length() * s.width(), n = s.blocks().length;
+            boolean[] mask = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                mask[i] = i / cols >= LOWEST_LAYERS_OUT;
+            }
+            for (String mode : List.of("directional", "tiles")) {
+                for (boolean masked : new boolean[] {false, true}) {
+                    String path = mode + (masked ? " with a mask" : "");
+                    Smoother.Result r = run(s, mode, new Options(), masked ? mask : null);
+                    takenPerPath.putIfAbsent(path, 0);
+                    for (int i = cols; i < n; i++) {
+                        if (!plantBefore(s, i) || POPPY.equals(r.palette().get(r.blocks()[i]))) {
+                            continue;
+                        }
+                        takenPerPath.merge(path, 1, Integer::sum);
+                        int j = i - cols;
+                        if (!plantBefore(s, j) || !POPPY.equals(r.palette().get(r.blocks()[j]))) {
+                            continue;
+                        }
+                        boolean held = false;
+                        for (int k : sides(s, j)) {
+                            held |= solid(s.palette().get(s.blocks()[k])) && solid(r.palette().get(r.blocks()[k]));
+                        }
+                        if (!held) {
+                            loose.add(s.name() + "/" + path + " " + j % s.width() + "," + j / cols + ","
+                                    + (j / s.width()) % s.length());
+                        }
+                    }
+                }
+            }
+        }
+        List<String> nothingTaken = takenPerPath.entrySet().stream().filter(e -> e.getValue() == 0)
+                .map(Map.Entry::getKey).toList();
+        assertAll(
+                () -> assertEquals(List.of(), nothingTaken, "paths that took no plant cell"),
+                () -> assertTrue(loose.isEmpty(), loose.size() + " vine cells left under a taken one without a hold of "
+                        + "their own, such as " + first(loose)));
+    }
+
+    private static boolean plantBefore(GoldenScenes.Scene s, int i) {
+        return POPPY.equals(s.palette().get(s.blocks()[i]));
+    }
+
+    /**
+     * Rough cliffs, 24 x 24 and 22 high: stone up to y 17 with grass on top, west of a face that runs along z and
+     * facing east. Its depth changes every two layers and every two rows of z, by 0 to 3 blocks, so it has steps and
+     * ledges of varying depth. Vines hang in the air just east of the face's top, in every other row of z, and one
+     * block further out in every third row: from the top layer down to the first block that isn't air, or to y 1.
+     */
+    private static GoldenScenes.Scene roughCliffs(long seed) {
+        int h = 22, l = 24, w = 24, top = 17, stone = 1, grass = 2, poppy = 3;
+        SplittableRandom rng = new SplittableRandom(seed);
+        int[][] depth = new int[h][l];
+        for (int y = 0; y < h; y += 2) {
+            for (int z = 0; z < l; z += 2) {
+                int d = 8 + rng.nextInt(4);
+                for (int dy = 0; dy < 2 && y + dy < h; dy++) {
+                    for (int dz = 0; dz < 2 && z + dz < l; dz++) {
+                        depth[y + dy][z + dz] = d;
+                    }
+                }
+            }
+        }
+        int[] blocks = new int[h * l * w];
+        for (int z = 0; z < l; z++) {
+            for (int y = 0; y <= top; y++) {
+                for (int x = 0; x < depth[y][z]; x++) {
+                    blocks[(y * l + z) * w + x] = y == top ? grass : stone;
+                }
+            }
+        }
+        for (int z = 0; z < l; z++) {
+            for (int out = 0; out <= 1; out++) {
+                if (out == 0 ? z % 2 != 0 : z % 3 != 0) {
+                    continue;
+                }
+                int x = depth[top][z] + out;
+                for (int y = top; y >= 1 && blocks[(y * l + z) * w + x] == 0; y--) {
+                    blocks[(y * l + z) * w + x] = poppy;
+                }
+            }
+        }
+        return new GoldenScenes.Scene("rough cliffs " + seed, h, l, w,
+                List.of(AIR, "minecraft:stone", "minecraft:grass_block", POPPY), blocks);
+    }
+
+    /**
      * Whether the block at i is a loose plant. Going down from it through plants: if the first other block is air, it
      * is. If the plants reach the bottom of the area, it is when their column, above and below i, is at least
      * atTheBottom blocks high: 1 in every direction, where more is read below than may change, and 3 in the top-only

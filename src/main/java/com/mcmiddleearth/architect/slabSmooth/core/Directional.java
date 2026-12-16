@@ -164,9 +164,8 @@ public final class Directional {
         }
 
         /**
-         * How many plant blocks straight under block i hang from it: down to, and not including, the first that has
-         * something other than air or a plant on one of its four sides (it holds on there), or to the end of the plant.
-         * Outside the area counts as open.
+         * How many plant blocks straight under block i hang from it: down to, and not including, the first that holds
+         * on to a block beside it ({@link #heldBeside}), or to the end of the plant. Outside the area counts as open.
          */
         int hangingUnder(int i) {
             int count = 0;
@@ -176,10 +175,21 @@ public final class Directional {
             return count;
         }
 
+        /**
+         * Whether plant block i holds on to one of its four sides: a block that was neither air nor a plant before
+         * this smoothing, and still isn't. A piece this smoothing put into the air beside it doesn't hold it: the plant
+         * would be left hanging from nothing. Run in tiles, a piece that an earlier tile put there counts as there
+         * before.
+         */
         private boolean heldBeside(int i) {
             int x = i % w, z = (i / w) % l;
-            return x > 0 && !free(i - 1) || x + 1 < w && !free(i + 1)
-                    || z > 0 && !free(i - w) || z + 1 < l && !free(i + w);
+            return x > 0 && holds(i - 1) || x + 1 < w && holds(i + 1)
+                    || z > 0 && holds(i - w) || z + 1 < l && holds(i + w);
+        }
+
+        private boolean holds(int i) {
+            int before = kinds.get(original[i]).category();
+            return !free(i) && before != AIR && before != DECOR;
         }
 
         /**
