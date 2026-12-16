@@ -28,7 +28,8 @@ import static com.mcmiddleearth.architect.slabSmooth.core.Table.TERRAIN;
  * directions its material has pieces for, with tops preferred on 45 degree slopes. A block with something built on
  * it belongs to none ({@link #owners}). One with something built under it, or with a plant on it, belongs to no wall:
  * the tops keep the first one's bottom whole, and apply the plants option to the second. A loose plant, one that hangs
- * like a vine, keeps the blocks it hangs from: only the pass that faces it may change them. Grass has only a slab, so a
+ * like a vine, keeps the blocks it hangs from: only the pass that faces it may change them, except that the tops may
+ * still smooth the top of the block it hangs under, keeping that block's bottom whole. Grass has only a slab, so a
  * wall that takes a grass block (at a cliff edge, or on a face steeper than 45 degrees) can only cut its top half
  * away or put a slab beside it. The directions run one after another, tops first, each on the result of the last.
  *
@@ -1141,6 +1142,10 @@ public final class Directional {
                             }
                         }
                     } else {
+                        // cat holds the blocks as they were before this pass, as mayAdd was decided on them. A plant
+                        // cell that an earlier node of this pass emptied (the top half of the plant it took) still
+                        // counts as a plant here, so the plant above it goes too, and the piece put in its place
+                        // never has a hanging plant straight over it: nothing goes under a hanging plant.
                         if (cat[block(top + 1, c)] == DECOR) {
                             plantsRemoved++;
                             if (plantTop >= 0) {

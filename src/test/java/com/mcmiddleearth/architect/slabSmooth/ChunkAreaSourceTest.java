@@ -550,7 +550,7 @@ class ChunkAreaSourceTest {
         requestCost = 6 * MS; // two requests per run, so it ends part way through asking
         RuntimeException broken = new IllegalStateException("a broken region file");
         switch (failure) {
-            case NOT_GENERATED -> chunk(1, 1).generated = false;
+            case NOT_GENERATED -> chunk(1, 0).generated = false; // x and z differ, so a mix-up shows
             case LOAD_FAILED -> answers.put(key(1, 1), CompletableFuture.failedFuture(broken));
             case NEXT_TICK_REFUSED -> ticksAllowed = 1; // the first run, then no more
             default -> {
@@ -566,7 +566,10 @@ class ChunkAreaSourceTest {
 
         Throwable cause = failure(load);
         switch (failure) {
-            case NOT_GENERATED -> assertInstanceOf(AreaSource.NotGenerated.class, cause);
+            case NOT_GENERATED -> {
+                AreaSource.NotGenerated refusal = assertInstanceOf(AreaSource.NotGenerated.class, cause);
+                assertEquals(List.of(1, 0), List.of(refusal.chunkX(), refusal.chunkZ()), "the chunk's x and z");
+            }
             case LOAD_FAILED -> assertSame(broken, cause);
             case CANCELLED -> {
                 assertInstanceOf(CancellationException.class, cause);
@@ -597,9 +600,9 @@ class ChunkAreaSourceTest {
         runOneTick(); // the whole area is asked for, and all but (1, 1) has answered
         late.complete(chunk(1, 1).chunk);
         switch (failure) {
-            case NOT_GENERATED -> {
-                paperLetsGo(chunk(1, 1));
-                chunk(1, 1).generated = false;
+            case NOT_GENERATED -> { // a chunk whose x and z differ, so a mix-up shows
+                paperLetsGo(chunk(1, 0));
+                chunk(1, 0).generated = false;
             }
             case LOAD_FAILED -> {
                 paperLetsGo(chunk(1, 1));
@@ -619,7 +622,10 @@ class ChunkAreaSourceTest {
 
         Throwable cause = failure(load);
         switch (failure) {
-            case NOT_GENERATED -> assertInstanceOf(AreaSource.NotGenerated.class, cause);
+            case NOT_GENERATED -> {
+                AreaSource.NotGenerated refusal = assertInstanceOf(AreaSource.NotGenerated.class, cause);
+                assertEquals(List.of(1, 0), List.of(refusal.chunkX(), refusal.chunkZ()), "the chunk's x and z");
+            }
             case LOAD_FAILED, COPY_FAILED -> assertSame(broken, cause);
             case COPY_OUT_OF_MEMORY -> assertSame(memory, cause);
             case CANCELLED -> {

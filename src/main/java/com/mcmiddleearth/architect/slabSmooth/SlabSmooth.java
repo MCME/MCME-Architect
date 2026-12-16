@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -280,11 +281,20 @@ public final class SlabSmooth {
     /** @param before the parts this replaces, or null at the start: the players' options carry over from them */
     private static Parts parts(JavaPlugin owner, Services given, Parts before) {
         Consumer<String> warn = warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning);
-        SlabSmoothSettings settings = SlabSmoothSettings.from(owner.getConfig().getConfigurationSection("slabSmooth"), warn);
+        Object raw = owner.getConfig().get("slabSmooth");
+        if (raw != null && !(raw instanceof ConfigurationSection)) { // nothing under the key is quiet: all defaults
+            owner.getLogger().warning("slabSmooth in config.yml must hold settings of its own, not '" + raw
+                    + "'; using the defaults");
+        }
+        ConfigurationSection section = raw instanceof ConfigurationSection s ? s : null;
+        SlabSmoothSettings settings = SlabSmoothSettings.from(section, warn);
         List<String> known = given.sources().packs();
+        String names = known.isEmpty() ? "none" : String.join(", ", known);
+        if (section != null && section.contains("defaultPack") && !known.contains(settings.defaultPack())) {
+            warn.accept("defaultPack: there is no pack named " + settings.defaultPack() + " (packs: " + names + ")");
+        }
         settings.overrides().keySet().stream().filter(pack -> !known.contains(pack)).forEach(pack -> warn.accept("overrides." + pack
-                + ": there is no pack of that name (packs: " + (known.isEmpty() ? "none" : String.join(", ", known))
-                + "), so it is ignored"));
+                + ": there is no pack of that name (packs: " + names + "), so it is ignored"));
         Options defaults = new Options();
         settings.defaults().forEach(defaults::set); // each was checked when the settings were read
         Packs packs = new Packs(owner.getLogger(), owner.getDataFolder().toPath().resolve("slabSmooth"), settings,

@@ -41,8 +41,10 @@ public final class TableBuilder {
         public List<String> terrainCategories = List.of("Terra");
         /** Inventory categories of plants: removed or kept with the ground under them, never in the way. */
         public List<String> decorCategories = List.of("Plant", "Crop");
-        /** Largest colour difference (RGB distance, 0-441) for pieces whose texture isn't the full block's, such as
-         *  "grass on mud" using the grass slab. 0: only identical textures. */
+        /** Largest difference in look ({@link #difference}: colour and contrast) for pieces whose texture isn't the
+         *  full block's, such as "grass on mud" using the grass slab. It has no upper limit. At 0 such a piece must
+         *  look exactly the same; pieces named after the block are still used up to {@link #NAME_TOLERANCE}, and the
+         *  pieces listed under pairs at any difference. */
         public double colorTolerance = 10;
         /** Inventory keys never used. */
         public Set<String> exclude = Set.of();

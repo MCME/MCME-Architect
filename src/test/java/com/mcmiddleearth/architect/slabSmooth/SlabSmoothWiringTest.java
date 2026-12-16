@@ -14,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterAll;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -445,6 +447,122 @@ class SlabSmoothWiringTest {
             plugin.getConfig().set("slabSmooth.overrides", null);
             plugin.saveConfig();
             server.dispatchCommand(console, "architect reload");
+        }
+    }
+
+    // slabSmooth holding a value instead of settings: one line at the start, and the defaults. Nothing under the key,
+    // or an empty section, is quiet.
+    @Test
+    void aSlabSmoothKeyThatHoldsNoSettingsIsReported() {
+        String line = "slabSmooth in config.yml must hold settings of its own, not '5'; using the defaults";
+        Object download = plugin.getConfig().get("slabSmooth.download");
+        String clientJar = plugin.getConfig().getString("slabSmooth.vanilla.clientJar");
+        try {
+            plugin.getConfig().set("slabSmooth", 5);
+            useFakes();
+            assertEquals(List.of(line), slabSmoothWarnings(), "at the start");
+            assertEquals(SlabSmoothSettings.DEFAULTS, SlabSmooth.parts().settings());
+
+            for (boolean emptySection : new boolean[] {false, true}) {
+                plugin.getConfig().set("slabSmooth", null);
+                if (emptySection) {
+                    plugin.getConfig().createSection("slabSmooth");
+                }
+                logged.clear();
+                useFakes();
+                assertEquals(List.of(), slabSmoothWarnings(),
+                        emptySection ? "an empty section" : "nothing under the key");
+            }
+        } finally {
+            plugin.getConfig().set("slabSmooth", null);
+            plugin.getConfig().set("slabSmooth.download", download);
+            plugin.getConfig().set("slabSmooth.vanilla.clientJar", clientJar);
+        }
+    }
+
+    // A defaultPack that no pack has: one line at the start. None for a pack that exists, and none when the key isn't
+    // set, also where no pack has the default name.
+    @Test
+    void aDefaultPackThatDoesNotExistIsReported() {
+        try {
+            plugin.getConfig().set("slabSmooth.defaultPack", "Nowhere");
+            useFakes();
+            assertEquals(List.of("slabSmooth in config.yml: defaultPack: there is no pack named Nowhere (packs: "
+                    + FakePackSources.PACK + ")"), slabSmoothWarnings(), "at the start");
+            logged.clear();
+            useFakesListingNoPacks();
+            assertEquals(List.of("slabSmooth in config.yml: defaultPack: there is no pack named Nowhere (packs: none)"),
+                    slabSmoothWarnings(), "with no packs at all");
+
+            plugin.getConfig().set("slabSmooth.defaultPack", FakePackSources.PACK);
+            logged.clear();
+            useFakes();
+            assertEquals(List.of(), slabSmoothWarnings(), "a pack that exists");
+
+            plugin.getConfig().set("slabSmooth.defaultPack", null);
+            logged.clear();
+            useFakesListingNoPacks();
+            assertEquals(List.of(), slabSmoothWarnings(), "the key isn't set");
+            assertFalse(SlabSmooth.parts().packs().names().contains(SlabSmooth.parts().settings().defaultPack()),
+                    "though no pack has the default name");
+        } finally {
+            plugin.getConfig().set("slabSmooth.defaultPack", null);
+        }
+    }
+
+    /** SlabSmooth again, on the fakes, but with a list of packs that is empty. */
+    private void useFakesListingNoPacks() {
+        PackSources none = new PackSources() {
+            @Override
+            public List<String> packs() {
+                return List.of();
+            }
+
+            @Override
+            public Path inventory(String pack) {
+                return sources.inventory(pack);
+            }
+
+            @Override
+            public Source source(String pack) {
+                return sources.source(pack);
+            }
+
+            @Override
+            public String regionPack(Location location) {
+                return sources.regionPack(location);
+            }
+
+            @Override
+            public Set<String> regionPacksIn(World world, BlockVector3 min, BlockVector3 max) {
+                return sources.regionPacksIn(world, min, max);
+            }
+
+            @Override
+            public String currentPack(Player player) {
+                return sources.currentPack(player);
+            }
+        };
+        SlabSmooth.disable();
+        SlabSmooth.enable(plugin, () -> new SlabSmooth.Services(none, worldEdit, areas));
+    }
+
+    @Test
+    void theLogIsArchitectsWhileSlabSmoothRunsAndTheServersWithoutAPlugin() {
+        String architectsLog = LogFileManager.location(plugin);
+        assertTrue(architectsLog.startsWith("Architect's log"), "Architect's own log here: " + architectsLog);
+        assertEquals(architectsLog, SlabSmooth.logLocation(), "while SlabSmooth runs");
+
+        SlabSmooth.disable();
+
+        assertEquals("the server log", SlabSmooth.logLocation(), "with no plugin");
+    }
+
+    /** The warnings about the slabSmooth section logged since the list was last cleared. */
+    private List<String> slabSmoothWarnings() {
+        synchronized (logged) {
+            return logged.stream().filter(r -> r.getLevel() == Level.WARNING)
+                    .map(LogRecord::getMessage).filter(message -> message.startsWith("slabSmooth in")).toList();
         }
     }
 

@@ -132,6 +132,44 @@ class PlayerOptionsTest {
     }
 
     @Test
+    void aPlayersOwnChangesAndPackSurviveTwoReloadsInARow() {
+        PlayerOptions first = new PlayerOptions(new Options());
+        first.set(alice, "band", "3");
+        first.namePack(alice, "Human");
+        Options second = new Options(), third = new Options();
+        second.band = 1;
+        second.cliff = 9;
+        third.band = 4;
+        third.cliff = 7;
+
+        PlayerOptions afterTwo = new PlayerOptions(third, new PlayerOptions(second, first, pack -> true), pack -> true);
+
+        assertEquals(3, afterTwo.of(alice).band, "the player's own value, over both new defaults");
+        assertEquals(7, afterTwo.of(alice).cliff, "the rest follows the latest defaults");
+        assertEquals("Human", afterTwo.namedPack(alice));
+        assertEquals(4, afterTwo.of(bob).band);
+        assertNull(afterTwo.namedPack(bob));
+    }
+
+    @Test
+    void aResetBetweenTwoReloadsStaysAReset() {
+        PlayerOptions first = new PlayerOptions(new Options());
+        first.set(alice, "band", "3");
+        first.namePack(alice, "Human");
+        Options second = new Options(), third = new Options();
+        second.band = 1;
+        third.band = 4;
+        PlayerOptions afterOne = new PlayerOptions(second, first, pack -> true);
+
+        afterOne.reset(alice);
+        PlayerOptions afterTwo = new PlayerOptions(third, afterOne, pack -> true);
+
+        assertEquals(4, afterTwo.of(alice).band, "the latest default, not the value from before the reset");
+        assertNull(afterTwo.namedPack(alice), "and the automatic pack");
+        assertEquals(3, first.of(alice).band, "the first object is not touched");
+    }
+
+    @Test
     void aBadValueChangesNothingAfterCarryingOverEither() {
         PlayerOptions before = new PlayerOptions(new Options());
         before.set(alice, "band", "3");

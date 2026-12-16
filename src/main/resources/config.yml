@@ -105,8 +105,8 @@ biomeTuning:
 #    terrainCategories: [Terra]
 #    plantCategories: [Plant, Crop]
 #    # The largest difference in look (colour and contrast) between a terrain block and a piece with another texture
-#    # that it may use; 0: only pieces with its own texture. There is no upper limit. Pieces named after the block and
-#    # the pieces listed under overrides pairs are used at any value.
+#    # that it may use; 0: only pieces with its own texture. There is no upper limit. At any value, pieces named after
+#    # the block are used up to a difference of 40, and the pieces listed under overrides pairs always.
 #    lookTolerance: 10
 #    vanilla:
 #        # A client jar to read instead of downloading one.

@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.Permission;
 import com.mcmiddleearth.architect.PluginData;
@@ -37,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -406,6 +408,26 @@ class SmoothBrushTest {
         assertNull(brush.planReportingBreakage(on, 0, 64, 0, 5), "it is caught, so it never reaches WorldEdit's queue");
         assertEquals(List.of(error), reported);
         assertEquals("SlabSmooth has stopped working: ask an admin to check the test log.", text(player.nextActionBar()));
+    }
+
+    // A click that breaks after SlabSmooth was switched off has no context left to ask, so the reply names the log as
+    // SlabSmooth gives it: Architect's own here, not the server's.
+    @Test
+    void aLinkageErrorAfterTheContextIsGoneNamesArchitectsLog() {
+        NoSuchMethodError error = new NoSuchMethodError("Table.kind3");
+        tables.broken = error;
+        AtomicInteger asked = new AtomicInteger();
+        SmoothBrush bound = new SmoothBrush(player.getUniqueId(), () -> asked.getAndIncrement() == 0 ? context : null,
+                online::get);
+        String architectsLog = LogFileManager.location(plugin);
+        assertTrue(architectsLog.startsWith("Architect's log"), "Architect's own log here: " + architectsLog);
+        assertEquals(architectsLog, SlabSmooth.logLocation());
+
+        assertNull(bound.planReportingBreakage(on, 0, 64, 0, 5));
+        assertEquals(2, asked.get(), "the context was asked again for the failure, and was gone");
+        assertEquals(List.of(), reported, "no context, so nobody to tell");
+        assertEquals("SlabSmooth has stopped working: ask an admin to check " + architectsLog + ".",
+                text(player.nextActionBar()));
     }
 
     @ParameterizedTest

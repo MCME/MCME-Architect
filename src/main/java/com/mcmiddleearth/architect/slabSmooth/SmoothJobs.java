@@ -102,8 +102,9 @@ final class SmoothJobs {
      * @param online     the player with this id, or null if they aren't on this server; main thread
      * @param worlds     the world with this id, or null if it isn't loaded; main thread
      * @param broken     told of a LinkageError (WorldEdit or the server not being what this was built for); main thread
-     * @param logLocation where the log with the details of a failure is, as a phrase for a reply; asked each time a
-     *                   failure is told, since the log can be switched at a reload
+     * @param logLocation where the log with the details of a failure is, as a phrase for a reply; asked only when a
+     *                   failure is told, the one time it is needed (Architect sets up its log when it starts and
+     *                   keeps it until it stops)
      */
     SmoothJobs(Logger log, Supplier<TableSource> tables, Supplier<SlabSmoothSettings> settings, AreaSource areas,
                SmoothWorldEdit worldEdit, Executor mainThread, Executor worker, LongSupplier nanoClock,

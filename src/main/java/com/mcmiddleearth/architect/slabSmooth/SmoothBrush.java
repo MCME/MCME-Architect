@@ -150,7 +150,10 @@ final class SmoothBrush implements Brush {
         if (current != null) {
             current.broken().accept(e);
         }
-        String where = current == null ? "the server log" : current.logLocation().get(); // asked now: a reload can switch the log
+        // Asked only now, the one time it is needed: Architect sets up its log when it starts and keeps it until it
+        // stops. Without a context SlabSmooth is off, and SlabSmooth.logLocation() names Architect's log until
+        // SlabSmooth is disabled. Both are safe on FAWE's threads.
+        String where = current == null ? SlabSmooth.logLocation() : current.logLocation().get();
         tell(online.apply(owner), Component.text("SlabSmooth has stopped working: ask an admin to check " + where + ".",
                 NamedTextColor.RED));
     }
