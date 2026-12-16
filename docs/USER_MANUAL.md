@@ -2280,7 +2280,9 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
 - **The brush** uses the pack at the block you click.
 - **A selection or an area** uses one pack. If it covers more than one pack, it is refused before anything is read, and
   the reply names the packs it found: `This selection covers more than one pack (Human, Mordor). Pick one with /sls
-  pack <name>, or select less.` Name a pack to go ahead, with `/sls pack <name>` or the pack argument of `area`. The
+  pack <name>, or select less.` For an area it reads `This area covers more than one pack (Human, Mordor). Name one
+  after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or smooth less.` Name a pack to go ahead,
+  with `/sls pack <name>` or the pack argument of `area`. The
   check counts every RP region whose box meets the selection, also one inside it, such as a cave region in the middle
   of a tall selection. Weights are respected as for players: where a heavier region that is a box holds a region's
   whole part of the selection, that region does not count, so a selection wholly inside a cave region of weight 5 is
@@ -2293,7 +2295,7 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
   back to following the RP region. `/sls pack` alone shows what applies where you stand.
 - `/sls packs` lists the packs and the state of each one's table.
 - The first time anyone smooths in a pack's region after a restart, you may see `Reading the Mordor pack (region) for
-  the first time; try again in a few seconds.` once, while it reads that pack. Where smoothing is on, the default pack is read in the background after every start.
+  the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the default pack is read in the background after every start.
 
 ### Good to know
 
@@ -2301,7 +2303,9 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
   tiles or a rock that a pack keeps under another category, are left alone. `/sls set blocks all` smooths those too,
   with your brush, selections and areas. It needs the permission `architect.slabSmooth.allBlocks`, which `architect.slabSmooth`
   does not include. When an edit finds nothing to do but such a block is nearby, the reply says so, if you may use
-  `blocks all`.
+  `blocks all`. Without the permission, `blocks all` has no effect, and a reply ends with `blocks all needs a permission
+  of its own, so only terrain was smoothed.` while your settings say `blocks all`; `/sls options` then shows `blocks=all
+  (needs a permission; terrain is used)`.
 - **Repeated passes smooth more.** Brushing the same spot again and again slowly flattens it, like WorldEdit's smooth
   brush.
 - **What it can do depends on the block.** A block with vertical slabs, stairs and top slabs in the inventory gets its
@@ -2319,7 +2323,8 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
 - **At the lower edge of a selection**, a cut top may sit on a block that keeps its own top colour. That is expected:
   nothing outside the selection changes.
 - **One smoothing at a time on the whole server.** A selection or area that starts while another runs is told `Another
-  smoothing is running; try again in a moment.` A big one takes a few seconds; the reply tells you when it is done.
+  smoothing is running; try again in a moment.` A job over 4,096 columns (with the margin) says `Smoothing <n> columns...` when it starts, and a big one takes
+  a few seconds; the reply tells you when it is done.
 - **Changes made while it runs are left alone.** Smoothing reads the area, works out the result, and then writes it.
   Blocks that you or someone else changed in between are not overwritten, and the reply says how many. Each block is
   checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
@@ -3732,19 +3737,26 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   Fix: select a box, polygon or cylinder, or use `surfaces all`.
 - **`Selection too big: … columns with the margin, max …` or `… blocks with the margin, max …`.** Cause: the selection
   and its margin are over `selection.maxColumns` or `selection.maxCells`. Fix: select less, or raise the limit.
-- **`This area is too much work to smooth, so nothing was changed. Try a smaller selection.`** Cause: the smoothing ran
-  past `selection.maxSeconds` or past the cap on surfaces in one pass, for example on a sponge-like terrain. Nothing
-  changed. Fix: select less. The log says which limit it was.
+- **`This selection took longer than the limit of <seconds> seconds, so nothing was changed. Try a smaller or less tall
+  selection.`** Cause: the smoothing, or reading the area, ran past `selection.maxSeconds`. Nothing changed. `/sls area`
+  says `area` in place of `selection`. Fix: select a smaller or less tall part, or ask an admin to raise the limit.
+- **`Part of this selection has too many layers of ground above each other (caves, floors, overhangs), so nothing was
+  changed. Try a less tall selection.`** Cause: one pass found more than 100,000 surfaces, for example in terrain with
+  many caves and floors above each other. Nothing changed. Fix: select a less tall part.
+- **`The smoothing was stopped, so nothing was changed.`** Cause: the thread that did the smoothing was interrupted,
+  which a player cannot do. Nothing changed. Fix: repeat it, and tell an admin if it keeps happening.
 - **`Another smoothing is running; try again in a moment.`** Cause: only one selection or area runs at a time on the
   server. Fix: wait.
-- **`This selection covers more than one pack (…). Pick one with /sls pack <name>, or select less.`** Cause: the
+- **`This selection covers more than one pack (…). Pick one with /sls pack <name>, or select less.`** and **`This area
+  covers more than one pack (…). Name one after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or
+  smooth less.`** Cause: the
   selection reaches over a border between RP regions of different packs, or into a region of another pack, also one
   that lies between the selection's top and bottom layers, or near a region that is not a box, which counts by the box
   around it. A region counts unless a heavier region that is a box holds all of its part of the selection; two regions
   of equal weight both count. Fix: `/sls pack <name>` for the pack the terrain is built in, or select less, or give
   overlapping regions different weights.
-- **`Reading the <pack> pack (…) for the first time; try again in a few seconds.`** Cause: the pack's table is being
-  read, or downloaded. Fix: wait, and repeat. `/sls packs` shows how far it is.
+- **`Reading the <pack> pack (…) for the first time; /sls packs shows when it is ready.`** Cause: the pack's table is
+  being read, or downloaded. Fix: wait, and repeat. `/sls packs` shows how far it is.
 - **`The <pack> pack (…) can't be used: …`.** Cause: the table could not be built. Typical causes: no download address under
   `ServerResourcePacks`, no inventory folder `inventories/block/<pack>/`, a download that failed, took longer than 10
   minutes or did not match its SHA-1, or `download: false` without the zip in `slabSmooth/packs/`. The text after the colon says which. Fix: correct it, then `/sls packs rebuild <pack>`.
@@ -3753,8 +3765,16 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   from the list.
 - **`blocks all needs a permission of its own; blocks terrain is yours to use.`** Cause: the player lacks
   `architect.slabSmooth.allBlocks`. Without it, `blocks all` has no effect, even when it comes from `defaults`.
-- **`Part of the area (chunk x, z) hasn't been generated; SlabSmooth only smooths existing terrain.`** Cause: the box
-  reaches land that was never generated. Fix: select less, or visit the land first.
+- **`… blocks all needs a permission of its own, so only terrain was smoothed.`** at the end of a reply. Cause: the
+  player's settings say `blocks all`, and the player lacks `architect.slabSmooth.allBlocks`. The smoothing went ahead
+  with terrain blocks only. Fix: `/sls set blocks terrain`, or ask an admin for the permission.
+- **`Part of your selection (around x <X>, z <Z>) hasn't been generated; SlabSmooth only smooths existing terrain.`**
+  Cause: the selection reaches land that was never generated; x and z are the middle of the first such chunk found.
+  `/sls area` says `area` in place of `selection`. Fix: select less, or visit the land first.
+- **`The land next to your selection (around x <X>, z <Z>) hasn't been generated. SlabSmooth also reads <margin> blocks
+  around a selection, so keep it that far from land nobody has visited.`** Cause: the selection itself is on generated
+  land, but the margin SlabSmooth reads around it (5 blocks at the default settings) reaches land that was never
+  generated. `/sls area` says `an area`. Fix: select at least that many blocks away from the edge of the generated land.
 - **`You left the world before the smoothing finished, so nothing was changed.`** and **`That world is gone, so nothing
   was changed.`** Cause: the selection's player changed world while it ran, or the world was unloaded. Fix: stay put
   until it answers, and repeat.

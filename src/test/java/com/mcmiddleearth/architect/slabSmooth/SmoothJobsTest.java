@@ -93,7 +93,9 @@ class SmoothJobsTest {
     /** Where the hillside's lowest corner is. */
     private static final int OX = 100, OY = 60, OZ = -40;
     private static final String FAILED = SmoothJobs.failed("the test log");
-    private static final String BUDGET = "This area is too much work to smooth, so nothing was changed. Try a smaller selection.";
+    private static final String LAYERS = "Part of this selection has too many layers of ground above each other (caves, floors, "
+            + "overhangs), so nothing was changed. Try a less tall selection.";
+    private static final String STOPPED = "The smoothing was stopped, so nothing was changed.";
     private static final String SECOND_JOB = "Another smoothing is running; try again in a moment.";
 
     private static ServerMock server;
@@ -109,6 +111,8 @@ class SmoothJobsTest {
     private final AtomicLong clock = new AtomicLong(5 * SECOND);
     /** How far the clock moves each time it is read on the worker, where the algorithm reads it. */
     private volatile long workerClockStep;
+    /** True: the worker's thread is interrupted at its next read of the clock, as when the server stops its workers. */
+    private volatile boolean workerIsInterrupted;
     /** Thrown by the next read of the clock on the worker: the algorithm's first look at its work budget. */
     private volatile Throwable workerClockFailure;
     private final List<LogRecord> logged = Collections.synchronizedList(new ArrayList<>());
@@ -229,6 +233,9 @@ class SmoothJobsTest {
                 workerClockFailure = null;
                 throw unchecked(failure);
             }
+            if (workerIsInterrupted) {
+                Thread.currentThread().interrupt();
+            }
             return clock.addAndGet(workerClockStep);
         }
         return clock.get();
@@ -263,6 +270,12 @@ class SmoothJobsTest {
     private static CuboidRegion selection() {
         return new CuboidRegion(BlockVector3.at(OX + margin, OY, OZ + margin),
                 BlockVector3.at(OX + hillside.width() - 1 - margin, OY + hillside.height() - 1, OZ + hillside.length() - 1 - margin));
+    }
+
+    /** The reply to a job over its time limit, for a "selection" or an "area". */
+    private static String slow(String what, long seconds) {
+        return "This " + what + " took longer than the limit of " + seconds + " seconds, so nothing was changed. "
+                + "Try a smaller or less tall " + what + ".";
     }
 
     /** Reads areas from the fake WorldEdit's blocks. A load ends when the test says Paper has read the chunks. */
@@ -695,7 +708,7 @@ class SmoothJobsTest {
         jobs.start(builder, world, region, null, true, options);
         finish();
 
-        assertEquals(List.of("info: Smoothing " + columns + " columns...", "error: " + BUDGET), told(builder));
+        assertEquals(List.of("info: Smoothing " + columns + " columns...", "error: " + LAYERS), told(builder));
         assertEquals(List.of(), worldEdit.calls("open"), "nothing changed");
         assertEquals(1, areas.releases);
         assertNoStackTrace();
@@ -710,11 +723,37 @@ class SmoothJobsTest {
         jobs.start(builder, world, selection(), null, true, new Options());
         finish();
 
-        assertEquals(List.of("error: " + BUDGET), told(builder));
+        assertEquals(List.of("error: " + slow("selection", 5)), told(builder));
         assertEquals(List.of(), worldEdit.calls("open"), "nothing changed");
         assertEquals(1, areas.releases);
         assertNoStackTrace();
         assertTrue(logged.stream().anyMatch(r -> r.getMessage().contains("time limit")),
+                "the log says which limit: " + logged.stream().map(LogRecord::getMessage).toList());
+    }
+
+    @Test
+    void anAreaOverItsTimeSaysAreaAndTheLimitItStartedWith() throws Exception {
+        settings = limits(SlabSmoothSettings.DEFAULTS.maxColumns(), SlabSmoothSettings.DEFAULTS.maxCells(), 5);
+        workerClockStep = SECOND;
+        jobs.start(builder, world, selection(), null, false, new Options());
+        settings = limits(SlabSmoothSettings.DEFAULTS.maxColumns(), SlabSmoothSettings.DEFAULTS.maxCells(), 99); // changed meanwhile
+        finish();
+
+        assertEquals(List.of("error: " + slow("area", 5)), told(builder));
+        assertEquals(List.of(), worldEdit.calls("open"), "nothing changed");
+    }
+
+    @Test
+    void aStoppedSmoothingSaysItWasStopped() throws Exception {
+        workerIsInterrupted = true;
+        jobs.start(builder, world, selection(), null, true, new Options());
+        finish();
+
+        assertEquals(List.of("error: " + STOPPED), told(builder));
+        assertEquals(List.of(), worldEdit.calls("open"), "nothing changed");
+        assertEquals(1, areas.releases);
+        assertNoStackTrace();
+        assertTrue(logged.stream().anyMatch(r -> r.getMessage().contains("interrupted")),
                 "the log says which limit: " + logged.stream().map(LogRecord::getMessage).toList());
     }
 
@@ -731,7 +770,7 @@ class SmoothJobsTest {
 
         assertTrue(areas.pending.isCancelled(), "the load is given up, so ChunkAreaSource lets its chunks go");
         assertFalse(jobs.running());
-        assertEquals(List.of("error: " + BUDGET), told(builder));
+        assertEquals(List.of("error: " + slow("selection", settings.maxSeconds())), told(builder));
         assertEquals(List.of(), worldEdit.calls("open"));
         assertNoStackTrace();
         tick();
@@ -813,14 +852,87 @@ class SmoothJobsTest {
     }
 
     @Test
-    void aLoadOfUngeneratedTerrainSaysWhere() throws Exception {
-        String where = "Part of the area (chunk 6, -3) hasn't been generated; SlabSmooth only smooths existing terrain.";
+    void aRefusalFromTheLoadReachesThePlayerAsItIs() throws Exception {
+        String where = "Part of the area can't be read: test.";
         jobs.start(builder, world, selection(), null, true, new Options());
         areas.pending.completeExceptionally(new Refusal(where));
         runOut();
 
         assertEquals(List.of("error: " + where), told(builder));
         assertNoStackTrace();
+    }
+
+    /** A job over this box, whose load fails because a chunk isn't generated; what the player is told. */
+    private String toldWhenNotGenerated(Region region, boolean selection, int chunkX, int chunkZ) throws Exception {
+        jobs.start(builder, world, region, null, selection, new Options());
+        areas.pending.completeExceptionally(new AreaSource.NotGenerated(chunkX, chunkZ));
+        runOut();
+        assertEquals(List.of(), worldEdit.calls("open"));
+        assertNoStackTrace();
+        return toldOnce(builder);
+    }
+
+    @Test
+    void anUngeneratedChunkInsideTheSelectionSaysWhereItIs() throws Exception {
+        // x 112..120 is chunk 7 and z -32..-20 is chunks -2 and -1; the margin reaches chunk 6 and chunk -3
+        Region box = new CuboidRegion(BlockVector3.at(112, OY, -32), BlockVector3.at(120, OY + 10, -20));
+
+        assertEquals("error: Part of your selection (around x 120, z -24) hasn't been generated; "
+                + "SlabSmooth only smooths existing terrain.", toldWhenNotGenerated(box, true, 7, -2));
+    }
+
+    @Test
+    void anUngeneratedChunkInsideTheAreaSaysArea() throws Exception {
+        Region box = new CuboidRegion(BlockVector3.at(112, OY, -32), BlockVector3.at(120, OY + 10, -20));
+
+        assertEquals("error: Part of your area (around x 120, z -24) hasn't been generated; "
+                + "SlabSmooth only smooths existing terrain.", toldWhenNotGenerated(box, false, 7, -2));
+    }
+
+    @Test
+    void anUngeneratedChunkOnlyTheMarginReachesSaysSo() throws Exception {
+        Region box = new CuboidRegion(BlockVector3.at(112, OY, -32), BlockVector3.at(120, OY + 10, -20));
+
+        assertEquals("error: The land next to your selection (around x 104, z -24) hasn't been generated. SlabSmooth also reads "
+                + margin + " blocks around a selection, so keep it that far from land nobody has visited.",
+                toldWhenNotGenerated(box, true, 6, -2));
+    }
+
+    @Test
+    void anUngeneratedChunkOnlyTheMarginReachesOfAnAreaSaysArea() throws Exception {
+        Region box = new CuboidRegion(BlockVector3.at(112, OY, -32), BlockVector3.at(120, OY + 10, -20));
+
+        assertEquals("error: The land next to your area (around x 120, z -40) hasn't been generated. SlabSmooth also reads "
+                + margin + " blocks around an area, so keep it that far from land nobody has visited.",
+                toldWhenNotGenerated(box, false, 7, -3));
+    }
+
+    // Negative coordinates: x -30..-20 is chunk -2 only, so chunk -1 and chunk -3 are reached by the margin alone.
+    @Test
+    void theChunksOfTheBoxAreFoundBelowZeroToo() throws Exception {
+        Region box = new CuboidRegion(BlockVector3.at(-30, OY, 0), BlockVector3.at(-20, OY + 10, 10));
+        String inside = "error: Part of your selection (around x -24, z 8) hasn't been generated; "
+                + "SlabSmooth only smooths existing terrain.";
+        String beside = "error: The land next to your selection (around x %d, z 8) hasn't been generated. SlabSmooth also reads "
+                + margin + " blocks around a selection, so keep it that far from land nobody has visited.";
+
+        assertEquals(inside, toldWhenNotGenerated(box, true, -2, 0));
+        fresh();
+        assertEquals(beside.formatted(-40), toldWhenNotGenerated(box, true, -3, 0));
+        fresh();
+        assertEquals(beside.formatted(-8), toldWhenNotGenerated(box, true, -1, 0));
+    }
+
+    // A chunk the box only touches by one column counts as part of it.
+    @Test
+    void aChunkTheBoxTouchesByOneColumnIsPartOfIt() throws Exception {
+        Region box = new CuboidRegion(BlockVector3.at(-17, OY, 0), BlockVector3.at(16, OY + 10, 10)); // chunks -2 to 1
+
+        assertTrue(toldWhenNotGenerated(box, true, -2, 0).startsWith("error: Part of your selection "));
+        fresh();
+        assertTrue(toldWhenNotGenerated(box, true, 1, 0).startsWith("error: Part of your selection "));
+        fresh();
+        assertTrue(toldWhenNotGenerated(box, true, 2, 0).startsWith("error: The land next to your selection "));
     }
 
     // An IllegalArgumentException from Paper, say, is no refusal: its words are for the log, not for the player.
@@ -926,6 +1038,19 @@ class SmoothJobsTest {
         assertEquals(0, areas.loads);
         assertFalse(jobs.running());
         assertEquals(List.of(), tables.asked, "no table is asked for");
+    }
+
+    @Test
+    void anAreaAcrossABorderIsToldToNameOnePackAfterTheWorld() {
+        tables.regions = l -> l.getBlockX() < OX + 20 ? "Dwarven" : null;
+
+        Refusal refused = assertThrows(Refusal.class,
+                () -> jobs.start(builder, world, selection(), null, false, new Options()));
+
+        assertEquals("This area covers more than one pack (Dwarven, Human). Name one after the world: "
+                + "/sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or smooth less.", refused.getMessage());
+        assertEquals(0, areas.loads);
+        assertFalse(jobs.running());
     }
 
     @Test
@@ -1182,7 +1307,53 @@ class SmoothJobsTest {
         assertEquals(List.of("Human"), tables.asked, "only the terrain table");
         assertEquals(Map.of(), worldEdit.sets);
         String summary = toldOnce(builder);
-        assertTrue(summary.startsWith("info: Nothing to change: ") && summary.endsWith(" ms)."), summary);
+        assertTrue(summary.startsWith("info: Nothing to change: ")
+                && summary.endsWith(" ms). blocks all needs a permission of its own, so only terrain was smoothed."), summary);
+    }
+
+    // The sentence is the last one, after //undo and after the one on blocks that changed while it ran.
+    @Test
+    void theBlocksAllSentenceComesAfterTheUndoAndTheLeftAloneSentences() throws Exception {
+        Options options = new Options();
+        options.set("blocks", "all");
+        List<BlockVector3> changes = new ArrayList<>(setsOfAJob(selection()).keySet());
+        jobs.start(builder, world, selection(), null, true, options);
+        areas.finishLoading();
+        work();
+        worldEdit.blocks.put(changes.get(0), PLANKS);
+        worldEdit.blocks.put(changes.get(changes.size() - 1), PLANKS);
+        runOut();
+
+        String summary = toldOnce(builder);
+        assertTrue(summary.endsWith("ms). //undo reverts it. 2 blocks changed while it ran were left alone."
+                + " blocks all needs a permission of its own, so only terrain was smoothed."), summary);
+    }
+
+    @Test
+    void theBlocksAllSentenceIsThereWhenBlocksWereChangedToo() throws Exception {
+        Options options = new Options();
+        options.set("blocks", "all");
+        jobs.start(builder, world, selection(), null, true, options);
+        finish();
+
+        String summary = toldOnce(builder);
+        assertTrue(summary.startsWith("info: Smoothed ") && summary.endsWith(
+                "ms). //undo reverts it. blocks all needs a permission of its own, so only terrain was smoothed."), summary);
+    }
+
+    @Test
+    void noBlocksAllSentenceWithoutBlocksAllOrWithThePermission() throws Exception {
+        jobs.start(builder, world, selection(), null, true, new Options());
+        finish();
+        assertTrue(toldOnce(builder).endsWith("ms). //undo reverts it."));
+
+        fresh();
+        builder.addAttachment(plugin, Permission.SLAB_SMOOTH_ALL_BLOCKS.getPermissionNode(), true);
+        Options options = new Options();
+        options.set("blocks", "all");
+        jobs.start(builder, world, selection(), null, true, options);
+        finish();
+        assertTrue(toldOnce(builder).endsWith("ms). //undo reverts it."));
     }
 
     @Test
@@ -1223,7 +1394,7 @@ class SmoothJobsTest {
 
     @Test
     void aPackBeingReadSaysTryAgainWithoutTakingTheLock() {
-        tables.notReady = new Refusal("Reading the Human pack (default) for the first time; try again in a few seconds.");
+        tables.notReady = new Refusal("Reading the Human pack (default) for the first time; /sls packs shows when it is ready.");
 
         Refusal refused = assertThrows(Refusal.class,
                 () -> jobs.start(builder, world, selection(), null, true, new Options()));

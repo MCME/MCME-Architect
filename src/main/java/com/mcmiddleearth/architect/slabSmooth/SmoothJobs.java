@@ -61,7 +61,12 @@ final class SmoothJobs {
     /** A job over this many columns says that it has started, and is logged with its time. */
     private static final long BIG = 4096;
 
-    private static final String TOO_MUCH_WORK = "This area is too much work to smooth, so nothing was changed. Try a smaller selection.";
+    private static final String TOO_MANY_LAYERS = "Part of this %1$s has too many layers of ground above each other (caves, "
+            + "floors, overhangs), so nothing was changed. Try a less tall %1$s.";
+    private static final String TOO_SLOW = "This %1$s took longer than the limit of %2$d seconds, so nothing was changed. "
+            + "Try a smaller or less tall %1$s.";
+    private static final String STOPPED = "The smoothing was stopped, so nothing was changed.";
+    private static final String BLOCKS_ALL_NEEDS_PERMISSION = " blocks all needs a permission of its own, so only terrain was smoothed.";
     private static final String WORLD_GONE = "That world is gone, so nothing was changed.";
 
     /** What a player is told when something unexpected failed; the command says the same. */
@@ -156,13 +161,14 @@ final class SmoothJobs {
             throw new Refusal("Selection too big: " + columns * layers + " blocks with the margin, max "
                     + limits.maxCells() + ".");
         }
-        Packs.Choice choice = pack(source, player, world, shape, namedPack);
+        Packs.Choice choice = pack(source, player, world, shape, namedPack, followsPlayer);
         boolean mayUseAll = PluginData.hasPermission(player, Permission.SLAB_SMOOTH_ALL_BLOCKS);
         boolean everyBlock = mayUseAll && "all".equals(opts.blocks); // also when blocks: all comes from the config
         Table table = source.table(choice, everyBlock); // throws with a message while the pack is read the first time
         Table tableAll = everyBlock ? table : mayUseAll ? source.table(choice, true) : null; // null: no blocks all hint
         long now = nanoClock.getAsLong();
-        Job job = new Job(player, world, followsPlayer, shape, opts, all, columns, choice, table, tableAll, now,
+        Job job = new Job(player, world, followsPlayer, shape, opts, all, columns, choice, table, tableAll,
+                !mayUseAll && "all".equals(opts.blocks), margin, limits.maxSeconds(), now,
                 now + TimeUnit.SECONDS.toNanos(limits.maxSeconds()));
         if (!busy.compareAndSet(false, true)) {
             throw new Refusal("Another smoothing is running; try again in a moment.");
@@ -194,7 +200,8 @@ final class SmoothJobs {
      * the only pack the region covers (Rule 9). The centre counts as one of the samples of its footprint. Like the
      * other samples, it is looked at within the world's height: above or below the world there is no region.
      */
-    private static Packs.Choice pack(TableSource source, Player player, World world, Region shape, String named) {
+    private static Packs.Choice pack(TableSource source, Player player, World world, Region shape, String named,
+                                     boolean selection) {
         int bottom = world.getMinHeight(), top = world.getMaxHeight() - 1;
         Vector3 centre = shape.getCenter();
         Packs.Choice choice = source.choose(player,
@@ -205,8 +212,11 @@ final class SmoothJobs {
                     hi.withY(Math.clamp(hi.y(), bottom, top)), player, source));
             packs.add(choice.pack());
             if (packs.size() > 1) {
-                throw new Refusal("This selection covers more than one pack (" + String.join(", ", packs)
-                        + "). Pick one with /sls pack <name>, or select less.");
+                throw new Refusal(selection
+                        ? "This selection covers more than one pack (" + String.join(", ", packs)
+                                + "). Pick one with /sls pack <name>, or select less."
+                        : "This area covers more than one pack (" + String.join(", ", packs)
+                                + "). Name one after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or smooth less.");
             }
         }
         return choice;
@@ -217,9 +227,13 @@ final class SmoothJobs {
         private final UUID playerId, worldId;
         private final String playerName;
         private final boolean followsPlayer, all;
+        /** The player's options ask for blocks all, and they may not use it. */
+        private final boolean blocksAllRefused;
         private final Region shape;
         private final Options options;
-        private final long columns, started, deadline;
+        private final long columns, started, deadline, maxSeconds;
+        /** How far around the shape the job reads. */
+        private final int margin;
         private final Packs.Choice choice;
         private final Table table, tableAll;
         private final WorkBudget budget;
@@ -231,7 +245,8 @@ final class SmoothJobs {
         private boolean released; // main thread
 
         Job(Player player, World world, boolean followsPlayer, Region shape, Options options, boolean all, long columns,
-            Packs.Choice choice, Table table, Table tableAll, long started, long deadline) {
+            Packs.Choice choice, Table table, Table tableAll, boolean blocksAllRefused, int margin, long maxSeconds,
+            long started, long deadline) {
             this.playerId = player.getUniqueId();
             this.playerName = player.getName();
             this.worldId = world.getUID();
@@ -243,6 +258,9 @@ final class SmoothJobs {
             this.choice = choice;
             this.table = table;
             this.tableAll = tableAll;
+            this.blocksAllRefused = blocksAllRefused;
+            this.margin = margin;
+            this.maxSeconds = maxSeconds;
             this.started = started;
             this.deadline = deadline;
             this.budget = new WorkBudget(nanoClock, deadline, MAX_SURFACES_PER_PASS);
@@ -299,9 +317,11 @@ final class SmoothJobs {
                 finish(() -> {
                     log.info(playerName + "'s smoothing of " + columns
                             + " columns stopped: reading the area took longer than the time limit.");
-                    tellError(TOO_MUCH_WORK);
+                    tellError(tooSlow());
                 });
-            } else if (cause instanceof Refusal && cause.getMessage() != null) { // such as ungenerated terrain
+            } else if (cause instanceof AreaSource.NotGenerated missing) {
+                finish(() -> tellError(notGenerated(missing)));
+            } else if (cause instanceof Refusal && cause.getMessage() != null) {
                 finish(() -> tellError(cause.getMessage()));
             } else {
                 fail(cause);
@@ -400,7 +420,8 @@ final class SmoothJobs {
                             + ms + " ms)" + (written.blocks() > 0 ? ". //undo reverts it." : ".")
                             + (written.skipped() > 0 ? " " + written.skipped() + " blocks changed while it ran were left alone." : "")
                             + (written.blocks() == 0 && written.skipped() == 0 && tableAll != null
-                            ? SmoothSummary.blocksHint(read.palette, table, tableAll) : ""));
+                            ? SmoothSummary.blocksHint(read.palette, table, tableAll) : "")
+                            + (blocksAllRefused ? BLOCKS_ALL_NEEDS_PERMISSION : ""));
                     if (columns > BIG) {
                         log.info(playerName + " smoothed " + columns + " columns: " + written.blocks() + " blocks in " + ms + " ms");
                     }
@@ -421,11 +442,40 @@ final class SmoothJobs {
             if (cause instanceof TooMuchWork stop) { // nothing has changed: the algorithm only returns blocks at its end
                 finish(() -> {
                     log.info(playerName + "'s smoothing of " + columns + " columns stopped: " + stop.getMessage() + ".");
-                    tellError(TOO_MUCH_WORK);
+                    tellError(switch (stop.limit()) {
+                        case TIME -> tooSlow();
+                        case SURFACES -> TOO_MANY_LAYERS.formatted(what());
+                        case INTERRUPTED -> STOPPED;
+                    });
                 });
             } else {
                 fail(cause);
             }
+        }
+
+        /** What the player asked to smooth: a selection follows its player, an area names its world. */
+        private String what() {
+            return followsPlayer ? "selection" : "area";
+        }
+
+        private String tooSlow() {
+            return TOO_SLOW.formatted(what(), maxSeconds);
+        }
+
+        /**
+         * The reply for a chunk that isn't generated: one the box of the shape meets is part of the request; one that
+         * only the margin around it reaches is land next to it.
+         */
+        private String notGenerated(AreaSource.NotGenerated missing) {
+            BlockVector3 lo = shape.getMinimumPoint(), hi = shape.getMaximumPoint();
+            boolean inside = missing.chunkX() >= lo.x() >> 4 && missing.chunkX() <= hi.x() >> 4
+                    && missing.chunkZ() >= lo.z() >> 4 && missing.chunkZ() <= hi.z() >> 4;
+            String where = "(around x " + (missing.chunkX() * 16 + 8) + ", z " + (missing.chunkZ() * 16 + 8) + ")";
+            return inside
+                    ? "Part of your " + what() + " " + where + " hasn't been generated; SlabSmooth only smooths existing terrain."
+                    : "The land next to your " + what() + " " + where + " hasn't been generated. SlabSmooth also reads "
+                            + margin + " blocks around " + (followsPlayer ? "a " : "an ") + what()
+                            + ", so keep it that far from land nobody has visited.";
         }
 
         /**

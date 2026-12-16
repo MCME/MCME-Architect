@@ -196,7 +196,7 @@ final class Packs implements TableSource, Closeable {
             return t;
         }
         if (pack.building.get()) {
-            throw new Refusal("Reading the " + pack.name + " pack (" + choice.why() + ") for the first time; try again in a few seconds.");
+            throw new Refusal("Reading the " + pack.name + " pack (" + choice.why() + ") for the first time; /sls packs shows when it is ready.");
         }
         t = allBlocks ? pack.tableAll : pack.table; // a build that ended just now has published its table before it cleared the flag
         if (t != null) {

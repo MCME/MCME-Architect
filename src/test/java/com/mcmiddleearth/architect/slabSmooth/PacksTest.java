@@ -373,11 +373,11 @@ class PacksTest {
     }
 
     @Test
-    void theFirstAskSaysToTryAgain() {
+    void theFirstAskSaysWhereToSeeWhenItIsReady() {
         fake.gate = new CountDownLatch(1); // the worker has started but can't get on
         Packs packs = packs();
         Refusal e = assertThrows(Refusal.class, () -> packs.table(human(), false));
-        assertTrue(e.getMessage().contains("try again"), e.getMessage());
+        assertEquals("Reading the Human pack (default) for the first time; /sls packs shows when it is ready.", e.getMessage());
         assertThrows(Refusal.class, () -> packs.table(human(), true), "still reading");
         fake.gate.countDown();
         Table table = await(packs);

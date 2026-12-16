@@ -256,9 +256,12 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
 
     private static void options(Player player, SlabSmooth.Parts parts) {
         Map<String, String> defaults = parts.defaults().values();
+        boolean mayUseAll = PluginData.hasPermission(player, Permission.SLAB_SMOOTH_ALL_BLOCKS);
         List<String> shown = new ArrayList<>();
         parts.options().of(player.getUniqueId()).values()
-                .forEach((name, value) -> shown.add(name + "=" + value + (value.equals(defaults.get(name)) ? "" : "*")));
+                .forEach((name, value) -> shown.add(name + "=" + value + (value.equals(defaults.get(name)) ? "" : "*")
+                        + (name.equals("blocks") && value.equals("all") && !mayUseAll
+                        ? " (needs a permission; terrain is used)" : "")));
         info(player, "Your settings (* = changed): " + String.join(", ", shown));
     }
 

@@ -339,6 +339,29 @@ class SlabSmoothCommandTest {
     }
 
     @Test
+    void optionsSaysWhenBlocksAllIsOnlyAWishWithoutThePermission() {
+        PlayerMock builder = player(world, SLAB_SMOOTH);
+        PermissionAttachment all = builder.addAttachment(plugin, SLAB_SMOOTH_ALL_BLOCKS.getPermissionNode(), true);
+        answer(builder, "sls set blocks all");
+
+        String with = answer(builder, "sls options").get(0);
+        assertTrue(with.contains("blocks=all*") && !with.contains("needs a permission"), with);
+
+        builder.removeAttachment(all);
+        String without = answer(builder, "sls options").get(0);
+        assertEquals(with.replace("blocks=all*", "blocks=all* (needs a permission; terrain is used)"), without,
+                "only blocks changes");
+    }
+
+    @Test
+    void optionsLeavesBlocksTerrainAsItWas() {
+        PlayerMock builder = player(world, SLAB_SMOOTH);
+
+        String shown = answer(builder, "sls options").get(0);
+        assertTrue(shown.contains("blocks=terrain") && !shown.contains("needs a permission"), shown);
+    }
+
+    @Test
     void aRevokedAllBlocksPermissionIsIgnoredAtStart() {
         awaitTables();
         PlayerMock builder = player(world, SLAB_SMOOTH);

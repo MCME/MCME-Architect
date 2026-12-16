@@ -49,6 +49,7 @@ class WorkBudgetTest {
             WorkBudget budget = new WorkBudget(() -> 0L, Long.MAX_VALUE, 100);
             TooMuchWork stop = assertThrows(TooMuchWork.class, () -> run.with(budget));
             assertTrue(stop.getMessage().contains("100 surfaces"), stop.getMessage());
+            assertEquals(TooMuchWork.Limit.SURFACES, stop.limit());
         }
     }
 
@@ -58,6 +59,7 @@ class WorkBudgetTest {
             WorkBudget budget = new WorkBudget(() -> 1_000L, 500L, Integer.MAX_VALUE);
             TooMuchWork stop = assertThrows(TooMuchWork.class, () -> run.with(budget));
             assertEquals("time limit reached", stop.getMessage());
+            assertEquals(TooMuchWork.Limit.TIME, stop.limit());
         }
     }
 
@@ -77,7 +79,8 @@ class WorkBudgetTest {
         try {
             for (Run run : runs) {
                 WorkBudget budget = new WorkBudget(() -> 0L, Long.MAX_VALUE, Integer.MAX_VALUE);
-                assertThrows(TooMuchWork.class, () -> run.with(budget));
+                TooMuchWork stop = assertThrows(TooMuchWork.class, () -> run.with(budget));
+                assertEquals(TooMuchWork.Limit.INTERRUPTED, stop.limit());
                 assertTrue(Thread.currentThread().isInterrupted(), "the interrupt flag stays set");
             }
         } finally {

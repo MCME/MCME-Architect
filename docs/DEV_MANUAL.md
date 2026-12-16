@@ -1190,6 +1190,7 @@ energy and solver, in six directions, by turning the area so that "up" points th
   only blocks inside itself. The margin is also what the selection limits count.
 - **Work limit.** A `WorkBudget` carries a deadline and a cap on surfaces per pass. When it runs out the smoother throws
   `TooMuchWork` and returns nothing, so nothing has changed: the algorithm hands its blocks back only at the end.
+  `TooMuchWork.limit()` says which limit it was (time, surfaces, or an interrupted thread); the job picks the reply by it.
 - **The mask.** A smoothing gets an `editable` array (the selection, or the brush's sphere or cylinder). No block outside
   it changes, not even the block below a changed top or a plant above one.
 
@@ -1312,7 +1313,7 @@ Interfaces keep the jobs testable without a server. `SmoothJobs` and `SmoothBrus
 | Seam | On the server | What the interface is for |
 |---|---|---|
 | `SmoothWorldEdit` | `WorldEditSmoothing` | The only code that calls WorldEdit's sessions: the selection, opening an edit for a player in a world, binding the brush, the wands (the items WorldEdit's configuration names, and the wand a player's session has on an item), and whether the write belongs off the main thread (FAWE). `bind` uses `getTool` and `setTool`, never `getBrushTool`: on FAWE 2.16.1, `getBrushTool(ItemType)` passes no player on and can throw a `NullPointerException` in a session whose wands are not set up yet. It keeps a `BrushTool` the item already has, except the far wand (`DistanceWand` extends `BrushTool`), and otherwise sets a new one. |
-| `AreaSource` | `ChunkAreaSource` | Reads an area from chunk snapshots into a `LoadedArea` and holds its chunks until `release`. Fails with a message for the player when part of the area has not been generated. |
+| `AreaSource` | `ChunkAreaSource` | Reads an area from chunk snapshots into a `LoadedArea` and holds its chunks until `release`. Fails with a `NotGenerated` (a `Refusal` that knows the chunk) when part of the area has not been generated; the job words the reply, by whether the chunk meets the shape's box or only the margin around it. |
 | `BlockTarget` | `EditSessionTarget` | Where the result is written: `stateAt`, `set`, `close`. It sets blocks without block updates (neighbours and update side effects off), so stairs keep their shape and MCME's sugar-cane grass slab and repeater and comparator slabs stay as they are. A `FaweException` (no allowed region, or FAWE's own limit) becomes a `Refused` with its message, recognised by class name because FAWE is not a compile dependency. |
 | `TableSource` | `Packs` | The pack choice for an edit (the named pack, the RP region's, the player's, the default), the packs of the RP regions whose boxes meet a box, and the table for a choice. |
 | `PackSources` | `ArchitectPacks` | Architect's packs: names, inventory folders, download addresses, `RpManager.getRegion`, the RP regions whose bounding boxes meet a box (`RpManager.getRegions`), and `getCurrentRpName`. |

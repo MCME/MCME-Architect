@@ -6,7 +6,7 @@ package com.mcmiddleearth.architect.slabSmooth;
  * the player is told that something went wrong, and the log gets the details. (FAWE turning an edit down is
  * {@link BlockTarget.Refused}.)
  */
-final class Refusal extends RuntimeException {
+class Refusal extends RuntimeException {
 
     Refusal(String message) {
         super(message);
