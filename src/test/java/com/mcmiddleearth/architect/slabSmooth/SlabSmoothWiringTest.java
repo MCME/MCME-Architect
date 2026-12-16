@@ -423,6 +423,23 @@ class SlabSmoothWiringTest {
         }
     }
 
+    // The new packs take the tables of the old ones, so a job right after a reload isn't told the pack is read for the
+    // first time.
+    @Test
+    void aPackThatWasReadyIsReadyAfterAReload() {
+        useFakes();
+        awaitTable();
+        PlayerMock builder = op();
+
+        SlabSmooth.reload();
+
+        assertDoesNotThrow(() -> SlabSmooth.jobs().start(builder, world, box(), null, true, new Options()),
+                "no \"first time\" reply");
+        List<String> said = awaitTold(builder);
+        assertEquals(1, said.size(), said.toString());
+        assertTrue(said.get(0).startsWith("info: "), said.get(0));
+    }
+
     @Test
     void aReloadBeforeEnableDoesNothing() {
         SlabSmooth.disable();

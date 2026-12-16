@@ -395,7 +395,8 @@ These come from comments and patterns in the test suite:
 6. `RpManager.init()` (protocol versions, RP regions) and `ItemBlockManager.init()` (item-block regions).
 7. `ViewDistanceManager.loadViewDistances()`.
 8. `MapLayers.start(...)`, with the layers that `config.yml` switches on, then `GamemodeSwitcher.updateRunning()`.
-9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. Each player's changed options and
+9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. The new packs take over the tables
+   the old ones built (`Packs.adopt`), so no pack is read again. Each player's changed options and
    named pack carry over into the new player options; a named pack the new packs do not know is dropped.
    It does nothing in `onEnable`'s first load, because `SlabSmooth.enable` comes after it, and nothing while terrain
    smoothing is switched off.
@@ -1231,7 +1232,13 @@ new one is ready. The inventory files count by their content, a SHA-1 of each, n
 them again at every start. A saved table (`tables/<pack>.json`) and a fingerprint file hold what it was built from: the
 table format (`TABLE_FORMAT`, raised when the saved table's contents or meaning change, or the fingerprint's layout),
 the Minecraft and Architect versions, the zip, the inventory files and the settings. After a restart, a pack whose
-fingerprint is unchanged loads its table and opens neither the zip nor the client jar. `Downloads` fetches the zips and
+fingerprint is unchanged loads its table and opens neither the zip nor the client jar. At a reload the new `Packs`
+adopts the old one's tables, for every pack the sources still list, on the main thread and before the old one is
+closed: it takes each pack's `Built` record (both tables, the fingerprint they were built from and the status of the
+ready table) in one read, and copies neither an error nor the time of a failure. Each adopted pack is checked one tick
+later by the prewarm, which also reads the default pack, or else at its first use; an unchanged pack keeps its table,
+and a changed one, a change to its overrides included, or one whose last build failed, is built again while its table
+stays in use. What the old worker does after the adoption stays with the old `Packs`. `Downloads` fetches the zips and
 the client jar with a checksum check, into `cache/`, and only when a pack needs it; with `download: false` a zip in
 `packs/<pack>.zip` is used. A download has 10 minutes for its answer and its whole body, so a server that stops sending
 cannot hold up the one worker, and with it every pack. A new zip replaces only that pack's older ones

@@ -2296,6 +2296,7 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
 - `/sls packs` lists the packs and the state of each one's table.
 - The first time anyone smooths in a pack's region after a restart, you may see `Reading the Mordor pack (region) for
   the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the default pack is read in the background after every start.
+  `/architect reload` does not read the packs again: a pack that was ready stays ready.
 
 ### Good to know
 
@@ -2418,6 +2419,10 @@ modules:
   their `/sls` settings and chosen pack**: a setting a player changed stays, and the others follow the new defaults. A
   chosen pack that is gone after the reload goes back to automatic. A smoothing that is running finishes with the
   settings it started with.
+- **Every pack keeps its table over `/architect reload`.** Architect then checks the pack, one tick later where a loaded
+  world has the module on, or else the first time someone smooths with it. If its inventory, its zip or the settings
+  that shape its table (such as `overrides`) changed, it reads the pack again in the background and keeps using the
+  old table until the new one is ready.
 
 #### Permissions for smoothing
 
@@ -2516,14 +2521,15 @@ more work than 100,000 surfaces in one pass stops too, and changes nothing.
   inventory key under `overrides.<pack>.terrain`.
 - **A report** for each pack, `plugins/MCME-Architect/slabSmooth/tables/<pack>-report.txt`, lists every terrain
   material, its blocks and where its pieces came from, then the other blocks with pieces, and any state that the
-  server does not know and so was left out. If a pairing is wrong, correct it with `overrides`, run
-  `/architect reload`, then `/sls packs rebuild <pack>`.
+  server does not know and so was left out. If a pairing is wrong, correct it with `overrides` and run
+  `/architect reload`: the pack is read again by itself, and its old table stays in use until then.
+  `/sls packs rebuild <pack>` is not needed, but reads it at once.
 - **Changes.** When someone smooths, Architect compares the inventory files' contents, the pack's address and SHA-1,
-  and the size and date of a zip in `slabSmooth/packs/` and of the `vanilla.clientJar`, with what it read last (at most
-  every 5 seconds per pack). For the inventory files only the content counts, because Architect writes them again at
-  every start. If something changed, it reads the pack again in the background and keeps using the previous table until
-  the new one is ready. A table that was built before is saved, so after a restart a pack that has not changed loads in
-  a moment and opens no zip.
+  the size and date of a zip in `slabSmooth/packs/` and of the `vanilla.clientJar`, and the settings that shape the
+  table, with what it read last (at most every 5 seconds per pack). For the inventory files only the content counts,
+  because Architect writes them again at every start. If something changed, it reads the pack again in the background
+  and keeps using the previous table until the new one is ready. A table that was built before is saved, so after a
+  restart a pack that has not changed loads in a moment and opens no zip.
 
 **Downloads.** Pack zips are about 25 MB each, and Mojang's client jar for the server's Minecraft version is about
 37 MB. They are cached in `plugins/MCME-Architect/slabSmooth/cache/` and checked against their SHA-1: the pack's from
@@ -3759,7 +3765,8 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   of equal weight both count. Fix: `/sls pack <name>` for the pack the terrain is built in, or select less, or give
   overlapping regions different weights.
 - **`Reading the <pack> pack (…) for the first time; /sls packs shows when it is ready.`** Cause: the pack's table is
-  being read, or downloaded. Fix: wait, and repeat. `/sls packs` shows how far it is.
+  being read, or downloaded. This happens once per pack after a restart, not after `/architect reload`, where a pack
+  that was ready keeps its table. Fix: wait, and repeat. `/sls packs` shows how far it is.
 - **`The <pack> pack (…) can't be used: …`.** Cause: the table could not be built. Typical causes: no download address under
   `ServerResourcePacks`, no inventory folder `inventories/block/<pack>/`, a download that failed, took longer than 10
   minutes or did not match its SHA-1, or `download: false` without the zip in `slabSmooth/packs/`. The text after the colon says which. Fix: correct it, then `/sls packs rebuild <pack>`.

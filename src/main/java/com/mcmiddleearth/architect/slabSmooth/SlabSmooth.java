@@ -33,9 +33,13 @@ import java.util.logging.Level;
  *
  * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch. Each player
  * keeps the options they changed, on top of the new defaults, and keeps the pack they named while the new packs still
- * know it; a named pack that is gone goes back to automatic. A restart forgets all of it. The jobs stay: they hold the
- * server-wide lock and the running job, and read the new parts when the next job starts. A brush asks for its context
- * at every click, so one bound before a reload uses the new parts, and one bound before a disable does nothing.
+ * know it; a named pack that is gone goes back to automatic. A restart forgets all of it. The new packs take over the
+ * tables the old ones have built, so no pack is read again and nobody is told to try again. Each of those packs is
+ * checked one tick after the reload, as the default pack is read, or else at its first use; if its inventory, its pack
+ * or the settings that shape its table changed, it is built again, and its table stays in use until the new one is
+ * ready. The jobs stay: they hold the server-wide lock and the running job, and read the new parts when the next job
+ * starts. A brush asks for its context at every click, so one bound before a reload uses the new parts, and one bound
+ * before a disable does nothing.
  */
 public final class SlabSmooth {
 
@@ -281,6 +285,9 @@ public final class SlabSmooth {
         Packs packs = new Packs(owner.getLogger(), owner.getDataFolder().toPath().resolve("slabSmooth"), settings,
                 given.sources(), new Packs.Versions(Bukkit.getMinecraftVersion(), owner.getPluginMeta().getVersion()),
                 SlabSmooth::validState, SlabSmooth::hasBlockEntity);
+        if (before != null) {
+            packs.adopt(before.packs()); // the tables built so far, so no pack is read again
+        }
         PlayerOptions options = before == null ? new PlayerOptions(defaults)
                 : new PlayerOptions(defaults, before.options(), packs.names()::contains);
         ModuleSwitch module = new ModuleSwitch(mainThread);
@@ -298,8 +305,8 @@ public final class SlabSmooth {
     /**
      * One tick from now, once every plugin and world is up, every loaded world's switch is read, on the main thread as
      * ModuleSwitch must read them, so a brush click from FAWE's thread knows them all. Then the default pack is read,
-     * unless no loaded world has SlabSmooth on. Handed to mainThread, so a start or reload from inside a running task
-     * still waits for the next tick.
+     * and the packs taken over at a reload are checked, unless no loaded world has SlabSmooth on. Handed to mainThread,
+     * so a start or reload from inside a running task still waits for the next tick.
      */
     private static void prewarmSoon(JavaPlugin owner) {
         mainThread.execute(() -> {

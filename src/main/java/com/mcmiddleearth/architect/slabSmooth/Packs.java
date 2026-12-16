@@ -57,6 +57,11 @@ import java.util.stream.Stream;
  * A table built before is saved under tables/, with the fingerprint of what it was built from; after a restart a pack
  * whose fingerprint is unchanged loads that table and opens neither the pack's zip nor the vanilla jar. Until a rebuilt
  * table is ready the previous one stays in use.
+ *
+ * <p>A reload ({@code /architect reload}) makes new packs, which {@link #adopt} the tables the old ones have built,
+ * with their fingerprints. A pack's first check after that keeps its table if nothing changed, or builds it again,
+ * while the table stays in use, if the inventory, the pack or the settings that shape it changed. A pack the sources no
+ * longer list is not taken over.
  */
 final class Packs implements TableSource, Closeable {
 
@@ -68,9 +73,19 @@ final class Packs implements TableSource, Closeable {
     private static final int TABLE_FORMAT = 2;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    /**
+     * What a pack has built, set as a whole: its tables, terrain only and also the other blocks with pieces (blocks
+     * all), the fingerprint they were built from, and the status text of the ready table. One reference, so a reader on
+     * another thread never pairs a table with another build's fingerprint.
+     */
+    record Built(Table table, Table tableAll, String fingerprint, String status) {
+    }
+
     static final class Pack {
         final String name;
-        volatile Table table, tableAll; // terrain only; also the other blocks with pieces (blocks all)
+        /** Null until a table is built or loaded. */
+        volatile Built built;
+        /** The last fingerprint a build was tried for, so a failed build isn't tried again before the retry time. */
         volatile String fingerprint = "";
         volatile long checkedAt = Long.MIN_VALUE / 2, failedAt;
         /** Set when a check (and maybe a build) is handed to the worker; cleared when it ends. */
@@ -191,16 +206,16 @@ final class Packs implements TableSource, Closeable {
     public Table table(Choice choice, boolean allBlocks) {
         Pack pack = packs.computeIfAbsent(choice.pack(), Pack::new);
         refresh(pack, false);
-        Table t = allBlocks ? pack.tableAll : pack.table;
-        if (t != null) {
-            return t;
+        Built built = pack.built;
+        if (built != null) {
+            return allBlocks ? built.tableAll() : built.table();
         }
         if (pack.building.get()) {
             throw new Refusal("Reading the " + pack.name + " pack (" + choice.why() + ") for the first time; /sls packs shows when it is ready.");
         }
-        t = allBlocks ? pack.tableAll : pack.table; // a build that ended just now has published its table before it cleared the flag
-        if (t != null) {
-            return t;
+        built = pack.built; // a build that ended just now has published its table before it cleared the flag
+        if (built != null) {
+            return allBlocks ? built.tableAll() : built.table();
         }
         throw new Refusal("The " + pack.name + " pack (" + choice.why() + ") can't be used: " + pack.error);
     }
@@ -236,9 +251,36 @@ final class Packs implements TableSource, Closeable {
         return pack != null && pack.building.get();
     }
 
-    /** Starts reading the default pack (from its saved table if that is still good). */
+    /**
+     * Takes the tables the packs before a reload have built, for every pack the sources still list, with the
+     * fingerprint and status of each, so no pack is read again and nobody is told to try again. The first check of
+     * such a pack keeps its table if nothing changed, or builds it again while the table stays in use. A failed build
+     * isn't taken: the first check tries it again. Main thread, before previous is closed: it touches no file and
+     * doesn't wait for the worker, and what the old worker does after this stays with the old packs.
+     */
+    void adopt(Packs previous) {
+        List<String> known = sources.packs();
+        for (Pack old : previous.packs.values()) {
+            Built built = old.built; // read once: the old worker may be publishing
+            if (built == null || !known.contains(old.name)) {
+                continue;
+            }
+            Pack pack = packs.computeIfAbsent(old.name, Pack::new);
+            pack.built = built;
+            pack.fingerprint = built.fingerprint();
+            pack.status = built.status();
+            pack.savedTried = true;
+        }
+    }
+
+    /**
+     * Starts reading the default pack (from its saved table if that is still good), and checking every pack taken
+     * over at a reload.
+     */
     void prewarm() {
+        // the default pack first: the worker takes one check at a time
         refresh(packs.computeIfAbsent(settings.defaultPack(), Pack::new), false);
+        packs.values().forEach(pack -> refresh(pack, false)); // a pack checked just now is left out by refresh
     }
 
     @Override
@@ -289,13 +331,13 @@ final class Packs implements TableSource, Closeable {
         Source source = source(pack.name);
         if (source.problem() != null) {
             pack.error = source.problem();
-            if (pack.table == null) {
+            if (pack.built == null) {
                 pack.status = "can't be used";
             }
             return;
         }
         String fingerprint = fingerprint(pack.name, source);
-        if (pack.table == null && !force && !pack.savedTried) {
+        if (pack.built == null && !force && !pack.savedTried) {
             pack.savedTried = true;
             if (loadSaved(pack, fingerprint)) {
                 return;
@@ -306,11 +348,13 @@ final class Packs implements TableSource, Closeable {
         if (!force && !changed && !retry) {
             return;
         }
-        boolean first = pack.table == null;
+        boolean first = pack.built == null;
         try {
-            build(pack, source, fingerprint, first ? "first use" : force ? "asked for" : changed ? "inventory or pack changed" : "retry");
+            build(pack, source, fingerprint, first ? "first use" : force ? "asked for"
+                    : changed ? "inventory, pack or settings changed" : "retry");
         } catch (Throwable t) {
-            pack.fingerprint = fingerprint; // not tried again before the retry time, unless the inventory or pack changes
+            // not tried again before the retry time, unless the inventory, pack or settings change
+            pack.fingerprint = fingerprint;
             throw t;
         }
     }
@@ -426,9 +470,9 @@ final class Packs implements TableSource, Closeable {
                 spec = JsonParser.parseReader(r).getAsJsonObject();
             }
             Table table = new Table(spec), tableAll = new Table(spec, true);
-            publish(pack, table, tableAll, fingerprint);
-            pack.status = "ready, " + table.materials.size() + " terrain materials, " + (tableAll.materials.size() - table.materials.size())
-                    + " more with blocks all (loaded the saved table)";
+            publish(pack, new Built(table, tableAll, fingerprint, "ready, " + table.materials.size()
+                    + " terrain materials, " + (tableAll.materials.size() - table.materials.size())
+                    + " more with blocks all (loaded the saved table)"));
             log.info("Pack " + pack.name + ": loaded the saved table (" + (clock.getAsLong() - start) + " ms).");
             return true;
         } catch (IOException | RuntimeException e) {
@@ -439,11 +483,11 @@ final class Packs implements TableSource, Closeable {
         }
     }
 
-    private void publish(Pack pack, Table table, Table tableAll, String fingerprint) {
-        pack.tableAll = tableAll; // before table, so a pack with a table has both
-        pack.table = table;
-        pack.fingerprint = fingerprint;
+    private void publish(Pack pack, Built built) {
+        pack.built = built;
+        pack.fingerprint = built.fingerprint();
         pack.error = null;
+        pack.status = built.status();
     }
 
     /** Worker thread. */
@@ -463,9 +507,9 @@ final class Packs implements TableSource, Closeable {
         }
         Table table = new Table(result.table()), tableAll = new Table(result.table(), true);
         write(pack.name, result, problems, why, fingerprint);
-        publish(pack, table, tableAll, fingerprint);
-        pack.status = "ready, " + result.materials() + " terrain materials, " + result.others() + " more with blocks all (read "
-                + LocalDateTime.now().format(TIME) + ", " + why + ")";
+        publish(pack, new Built(table, tableAll, fingerprint, "ready, " + result.materials() + " terrain materials, "
+                + result.others() + " more with blocks all (read " + LocalDateTime.now().format(TIME) + ", " + why
+                + ")"));
         log.info("Pack " + pack.name + ": " + result.materials() + " terrain materials, and " + result.others()
                 + " other blocks with pieces, from " + entries.size() + " inventory entries (" + why + ", "
                 + (clock.getAsLong() - start) + " ms). Details: tables/" + fileName(pack.name) + "-report.txt");
@@ -476,7 +520,7 @@ final class Packs implements TableSource, Closeable {
     private void fail(Pack pack, Throwable t) {
         pack.error = t.getMessage() == null ? t.toString() : t.getMessage();
         pack.failedAt = clock.getAsLong();
-        pack.status = pack.table == null ? "failed" : "failed to update; still using the previous table";
+        pack.status = pack.built == null ? "failed" : "failed to update; still using the previous table";
         log.warning("Pack " + pack.name + ": " + pack.error);
         if (!(t instanceof Exception)) {
             log.warning("Pack " + pack.name + ": that was " + t.getClass().getName() + ", not an ordinary error.");
@@ -538,8 +582,8 @@ final class Packs implements TableSource, Closeable {
         lines.add("same name, or a similar look). Terrain is what the terrain categories place, plus the blocks");
         lines.add("listed under " + overrides + ".terrain in Architect's config.yml: the pack's terrain overrides.");
         lines.add("To change the table, list the pieces a block always uses under " + overrides + ".pairs,");
-        lines.add("or blocks never to use under " + overrides + ".exclude, then run /architect reload and");
-        lines.add("/sls packs rebuild " + name + ".");
+        lines.add("or blocks never to use under " + overrides + ".exclude, then run /architect reload:");
+        lines.add("the table is built again by itself, and this one stays in use until the new one is ready.");
         lines.add("");
         lines.addAll(result.report());
         problems.forEach(p -> lines.add("inventory problem: " + p));

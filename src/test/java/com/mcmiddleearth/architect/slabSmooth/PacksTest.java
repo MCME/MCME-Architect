@@ -70,6 +70,9 @@ class PacksTest {
     private final AtomicLong clock = new AtomicLong(1_000_000);
     /** Whether packs may be downloaded; the client jar is always the one in the test folder. */
     private boolean download;
+    /** The default pack and the overrides of the next Packs made. */
+    private String defaultPack = "Human";
+    private Map<String, SlabSmoothSettings.PackOverride> overrides = Map.of();
 
     /** The made-up source of packs: one pack, Human, whose zip is already in the data folder. */
     private final class Fake implements PackSources {
@@ -82,10 +85,11 @@ class PacksTest {
         volatile String region, current;
         volatile Set<String> inBoxes = Set.of();
         volatile Source source; // null: no download address
+        volatile List<String> known = List.of("Human");
 
         @Override
         public List<String> packs() {
-            return List.of("Human");
+            return known;
         }
 
         @Override
@@ -224,8 +228,8 @@ class PacksTest {
     }
 
     private SlabSmoothSettings settings() {
-        return new SlabSmoothSettings("Human", download, List.of("Terra"), List.of("Plant", "Crop"), 10, jar.toString(),
-                Map.of(), 12, 65536, 8_000_000L, 120, Map.of());
+        return new SlabSmoothSettings(defaultPack, download, List.of("Terra"), List.of("Plant", "Crop"), 10, jar.toString(),
+                overrides, 12, 65536, 8_000_000L, 120, Map.of());
     }
 
     private Packs packs() {
@@ -786,6 +790,234 @@ class PacksTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    // /architect reload makes new packs, which take the old packs' tables: no pack is read again, and nobody is told to
+    // try again.
+    @Test
+    void anAdoptedTableIsUsedAtOnceAndNotBuiltAgain() {
+        Packs first = packs();
+        Table old = await(first);
+        Table oldAll = first.table(human(), true);
+        awaitCheckEnded(first);
+        infos.clear();
+        int checks = fake.sourceCalls.get();
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+
+        assertSame(old, second.table(human(), false), "at once, without a refusal");
+        assertSame(oldAll, second.table(human(), true), "the blocks-all table too");
+        awaitCheckEnded(second);
+        assertTrue(fake.sourceCalls.get() > checks, "the first use checked the pack");
+        assertEquals(0, count(infos, "Pack Human:"), "neither built nor loaded from the saved file: " + infos);
+        assertSame(old, second.table(human(), false));
+        assertTrue(second.status().get(0).startsWith("Human: ready, 1 terrain materials"), second.status().toString());
+    }
+
+    @Test
+    void anAdoptedPackWhoseSettingsChangedKeepsItsTableUntilTheRebuildIsReady() throws Exception {
+        Packs first = packs();
+        Table old = await(first);
+        awaitCheckEnded(first);
+        infos.clear();
+        overrides = Map.of("Human", new SlabSmoothSettings.PackOverride(Set.of(), Set.of("rock"), Map.of()));
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+        fake.entered = new CountDownLatch(1);
+        fake.gate = new CountDownLatch(1);
+        try {
+            assertSame(old, second.table(human(), false), "the first answer is the old table");
+            assertTrue(fake.entered.await(30, TimeUnit.SECONDS), "the worker is checking the pack");
+            assertSame(old, second.table(human(), false), "the old table stays while the new one is made");
+        } finally {
+            fake.gate.countDown();
+            fake.gate = null;
+        }
+        Table rebuilt = await(second, t -> t != old);
+
+        assertEquals(0, rebuilt.materials.size(), "built with the new override");
+        assertEquals(1, count(infos, "Pack Human:"), infos.toString());
+        assertTrue(infos.stream().anyMatch(l -> l.contains("(inventory, pack or settings changed, ")), infos.toString());
+    }
+
+    @Test
+    void aPackThatIsGoneIsNotAdopted() {
+        Packs first = packs();
+        await(first);
+        awaitCheckEnded(first);
+        fake.known = List.of("Elven");
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+
+        assertFalse(second.names().contains("Human"), second.names().toString());
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        String message = "";
+        while (!message.contains("can't be used") && System.nanoTime() < end) {
+            try {
+                second.table(human(), false);
+                fail("the table of a pack that is gone");
+            } catch (Refusal e) {
+                message = e.getMessage();
+            }
+            sleep(10);
+        }
+        assertTrue(message.contains("no such pack"), message);
+    }
+
+    // The last build failed after a change, so the old packs wouldn't try again before the retry time. The new packs
+    // try at their first check, since the pack's fingerprint isn't the one its table was built from.
+    @Test
+    void anAdoptedPackWhoseLastBuildFailedIsTriedAgainAndKeepsItsTable() throws Exception {
+        AtomicBoolean explode = new AtomicBoolean();
+        Predicate<String> validState = s -> {
+            if (explode.get()) {
+                throw new IllegalStateException("test");
+            }
+            return true;
+        };
+        Packs first = packs(MC, validState, s -> false);
+        Table old = await(first);
+        awaitCheckEnded(first);
+        addBricks();
+        explode.set(true);
+        clock.addAndGet(6_000);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (count(warnings, "Pack Human:") == 0 && System.nanoTime() < end) {
+            assertSame(old, first.table(human(), false));
+            sleep(10);
+        }
+        awaitCheckEnded(first);
+        assertEquals(1, count(warnings, "Pack Human:"), warnings.toString());
+        explode.set(false);
+        infos.clear();
+
+        Packs second = packs(MC, validState, s -> false);
+        second.adopt(first);
+        first.close();
+        assertFalse(second.status().get(0).contains("failed"), "the error stays with the old packs: " + second.status());
+        fake.entered = new CountDownLatch(1);
+        fake.gate = new CountDownLatch(1);
+        try {
+            assertSame(old, second.table(human(), false), "the first answer is the old table");
+            assertTrue(fake.entered.await(30, TimeUnit.SECONDS), "the worker is checking the pack");
+            assertSame(old, second.table(human(), false), "the old table stays while the new one is made");
+        } finally {
+            fake.gate.countDown();
+            fake.gate = null;
+        }
+        Table rebuilt = await(second, t -> t != old);
+
+        assertEquals(2, rebuilt.materials.size());
+        assertEquals(1, count(infos, "Pack Human: 2 terrain materials"), infos.toString());
+    }
+
+    // The old packs are downloading a new release of the pack at the reload. The new packs show the table they took,
+    // ready, not the old packs' "getting the pack".
+    @Test
+    void aPackBeingReadAtTheReloadShowsTheStatusOfItsReadyTable() throws Exception {
+        download = true;
+        Packs first = packs();
+        Table old = await(first); // from the zip in the data folder
+        awaitCheckEnded(first);
+        byte[] served = Files.readAllBytes(zip);
+        Files.delete(zip);
+        CountDownLatch asked = new CountDownLatch(1), release = new CountDownLatch(1);
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/Human.zip", exchange -> {
+            asked.countDown();
+            try {
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.sendResponseHeaders(200, served.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(served);
+            }
+        });
+        server.start();
+        try {
+            fake.source = new PackSources.Source("http://127.0.0.1:" + server.getAddress().getPort() + "/Human.zip", "");
+            clock.addAndGet(6_000);
+            assertSame(old, first.table(human(), false), "this ask starts a check, which downloads the pack");
+            assertTrue(asked.await(30, TimeUnit.SECONDS), "the download has started");
+            assertTrue(first.status().get(0).startsWith("Human: reading... getting the pack"), first.status().toString());
+
+            Packs second = packs();
+            second.adopt(first);
+
+            assertTrue(second.status().get(0).startsWith("Human: ready, 1 terrain materials"), second.status().toString());
+        } finally {
+            release.countDown();
+            first.close();
+            server.stop(0);
+        }
+    }
+
+    // Nothing prewarmed the new packs (no loaded world has SlabSmooth on), so their first use checks the pack.
+    @Test
+    void anAdoptedPackIsCheckedAtItsFirstUse() throws IOException {
+        Packs first = packs();
+        Table old = await(first);
+        awaitCheckEnded(first);
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+        addBricks();
+
+        assertSame(old, second.table(human(), false), "the first answer is the old table");
+        assertEquals(2, await(second, t -> t != old).materials.size(), "and its check found the change");
+    }
+
+    @Test
+    void prewarmChecksEveryAdoptedPack() throws IOException {
+        Packs first = packs();
+        Table old = await(first);
+        awaitCheckEnded(first);
+        defaultPack = "Elven"; // not Human: only the adoption makes the prewarm check Human
+        fake.known = List.of("Human", "Elven");
+        infos.clear();
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+        addBricks();
+        second.prewarm();
+
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (count(infos, "Pack Human: 2 terrain materials") == 0 && System.nanoTime() < end) {
+            sleep(10);
+        }
+        assertEquals(1, count(infos, "Pack Human: 2 terrain materials"), "rebuilt without anyone asking: " + infos);
+        assertEquals(2, second.table(human(), false).materials.size());
+        assertEquals(1, old.materials.size());
+    }
+
+    @Test
+    void twoReloadsInARowKeepTheTable() {
+        Packs first = packs();
+        Table old = await(first);
+        awaitCheckEnded(first);
+        infos.clear();
+
+        Packs second = packs();
+        second.adopt(first);
+        first.close();
+        Packs third = packs();
+        third.adopt(second); // before the second packs checked anything
+        second.close();
+
+        assertSame(old, third.table(human(), false));
+        awaitCheckEnded(third);
+        assertEquals(0, count(infos, "Pack Human:"), infos.toString());
+        assertSame(old, third.table(human(), false));
     }
 
     @Test
