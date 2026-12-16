@@ -238,8 +238,14 @@ public final class Directional {
         }
 
         int world(int fx, int fy, int fz) {
-            int[] p = map(fx, fy, fz, w, h, l);
-            return (p[1] * l + p[2]) * w + p[0];
+            return switch (dir) {
+                case UP -> (fy * l + fz) * w + fx;
+                case DOWN -> ((h - 1 - fy) * l + fz) * w + fx;
+                case EAST -> (fx * l + fz) * w + fy;
+                case WEST -> (fx * l + fz) * w + (w - 1 - fy);
+                case SOUTH -> (fz * l + fy) * w + fx;
+                default -> (fz * l + (l - 1 - fy)) * w + fx;
+            };
         }
 
         int toWorld(int frameMask) {

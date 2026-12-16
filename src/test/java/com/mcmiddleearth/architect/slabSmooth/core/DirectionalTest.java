@@ -80,6 +80,23 @@ class DirectionalTest {
         }
     }
 
+    @Test
+    void frameWorldAgreesWithMapInEveryDirection() {
+        int w = 3, h = 4, l = 5;
+        for (int dir = 0; dir < 6; dir++) {
+            Directional.Frame f = new Directional.Frame(dir, w, h, l);
+            for (int fy = 0; fy < f.fh; fy++) {
+                for (int fz = 0; fz < f.fl; fz++) {
+                    for (int fx = 0; fx < f.fw; fx++) {
+                        int[] p = f.map(fx, fy, fz, w, h, l);
+                        assertEquals((p[1] * l + p[2]) * w + p[0], f.world(fx, fy, fz),
+                                "dir " + dir + " cell " + fx + "," + fy + "," + fz);
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Brush-style run on the golden hillside, with large ferns on its grass: only blocks in the sphere change, in
      * every direction. Where the sphere ends between a fern's halves, the fern stays whole.
