@@ -206,7 +206,9 @@ public final class Smoother {
 
         /**
          * Whether block i is a loose plant: a plant that stands on nothing, such as a vine. Going down from it through
-         * plants, the first other block is air. The bottom of the area counts as something to stand on.
+         * plants, the first other block is air. Nothing is read below a selection, so a plant on the lowest layer is
+         * mostly grass: plants that reach the bottom of the area are loose only when their column, above and below
+         * block i, is 3 or more blocks high.
          */
         boolean loosePlant(int i) {
             if (cat[i] != DECOR) {
@@ -217,7 +219,11 @@ public final class Smoother {
                     return cat[j] == AIR;
                 }
             }
-            return false;
+            int high = 0;
+            for (int j = i % cols; j < cat.length && cat[j] == DECOR && high < 3; j += cols) {
+                high++;
+            }
+            return high >= 3;
         }
 
         /** Whether a loose plant is east, west, south or north of the block at height y in column (z, x). */

@@ -1163,22 +1163,26 @@ energy and solver, in six directions, by turning the area so that "up" points th
   grass block on a steep face could cut its top half and leave the plant on it floating, with either option. The
   golden scenes hold no plants, so they still match 1.3.0.
 - **Loose plants keep what holds them.** A loose plant stands on nothing: going down from it through plants, the first
-  other block is air (`World.loosePlant`; the bottom of the area counts as something to stand on). Vines and weeping
-  vines are loose; the table has no way to tell them from other plants, so a vine that reaches the ground is not loose,
-  and the blocks beside it are smoothed as before. In `Directional.owners`, a block with a loose plant under it belongs
-  to no wall direction, as with something built under it, and the tops keep its bottom whole (`builtBelow`). A block
-  with a loose plant beside it belongs only to the wall direction that faces the plant, and with loose plants on two
-  or more sides to none, so a block with a vine on its side is not smoothed from above. The direction that faces a
-  loose plant applies the `plants` option to it: with `plants keep` it leaves the block alone; with `plants remove`,
-  where it changes the block, also by a cut only, it removes the plant (`plantAbove` in `Directional.Pass`). The plant
-  cells straight under it go too (`World.hangingUnder`), down to the first one with something solid (neither air nor a
-  plant) beside it, judged on the blocks as they are at that moment; if one of those cells may not change, the block
-  stays. On walls, as for a tall plant, the plant cell straight above a removed one goes as well, since a two-high
-  plant and a vine look the same to the table. No direction puts a piece into an air cell with a plant straight above
-  it (`mayAdd`): with a piece under it the plant would count as standing, and a later direction, or the next
-  smoothing, could cut the block it hangs from. `Smoother` follows the same rules for its tops: no shape that empties a
-  quadrant over a loose plant, no piece under a hanging plant (`underPlant`), and a column whose surface block has a
-  loose plant beside it stays as it is.
+  other block is air, or the plants reach the bottom of the area (`World.loosePlant`). A brush or a selection reads at
+  least 2 layers (5 at the default settings) below what may change, so plants that reach the bottom beside a block
+  that may change are taller than an ordinary plant, such as a vine that runs down past what is read. `Smoother` reads
+  nothing below a selection, so there a plant on the lowest layer is mostly grass: a plant column that reaches the
+  bottom is loose only when the whole column, above and below the cell in question, is 3 or more blocks high
+  (`Terrain.loosePlant`). Vines and weeping vines are loose; the table has no way to tell them from other plants, so a
+  vine that reaches the ground is not loose, and the blocks beside it are smoothed as before. In `Directional.owners`,
+  a block with a loose plant under it belongs to no wall direction, as with something built under it, and the tops
+  keep its bottom whole (`builtBelow`). A block with a loose plant beside it belongs only to the wall direction that
+  faces the plant, and with loose plants on two or more sides to none, so a block with a vine on its side is not
+  smoothed from above. The direction that faces a loose plant applies the `plants` option to it: with `plants keep` it
+  leaves the block alone; with `plants remove`, where it changes the block, also by a cut only, it removes the plant
+  (`plantAbove` in `Directional.Pass`). The plant cells straight under it go too (`World.hangingUnder`), down to the
+  first one with something solid (neither air nor a plant) beside it, judged on the blocks as they are at that moment;
+  if one of those cells may not change, the block stays. On walls, as for a tall plant, the plant cell straight above
+  a removed one goes as well, since a two-high plant and a vine look the same to the table. No direction puts a piece
+  into an air cell with a plant straight above it (`mayAdd`): with a piece under it the plant would count as standing,
+  and a later direction, or the next smoothing, could cut the block it hangs from. `Smoother` follows the same rules
+  for its tops: no shape that empties a quadrant over a loose plant, no piece under a hanging plant (`underPlant`),
+  and a column whose surface block has a loose plant beside it stays as it is.
 - **Sharp edges.** A top seen from the side is a step of `cliff` or more, so a wall direction leaves it alone, and the
   reverse. The edge between a plateau and its cliff is not rounded off.
 - **Several surfaces per line.** A line along a direction can cross more than one surface, such as the ground under an

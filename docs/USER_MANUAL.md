@@ -2273,7 +2273,9 @@ smoothing](#permissions-for-smoothing)).
   that is attached to a block of its own. Where the block only becomes a full block, the plant stays. If part of what
   would go is outside your selection or brush, the block stays. Smoothing also puts no slab or stair into the air
   under a hanging plant. A vine that reaches the ground counts as a plant on the ground: the blocks beside it are
-  smoothed as before.
+  smoothed as before. A vine that hangs down past what smoothing reads (5 blocks below your selection or brush at the
+  default settings) counts as a hanging plant. With `surfaces top` nothing below a selection is read, so a plant on
+  its lowest layer is often just grass: there it counts as hanging only if at least 3 blocks of it are read.
 
 > [!WARNING]
 > **Buildings made of terrain blocks get smoothed too.** Smoothing does not know what a block is part of. A wall or a

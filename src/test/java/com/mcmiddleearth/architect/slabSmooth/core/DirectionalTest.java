@@ -479,6 +479,63 @@ class DirectionalTest {
     }
 
     /**
+     * Vines hang on the ridge's north face down to the bottom of the area. The mask is a brush's sphere, which leaves
+     * the lowest layers out, as a brush or a selection reads more below than it may change. Without the vines the tops
+     * cut the ridge's top beside them. With them, and with either plants option, no block a vine still hangs on changes
+     * shape: each block beside a vine block that stays keeps its shape, and the block over it keeps its bottom.
+     */
+    @Test
+    void aVineDownToTheBottomOfTheAreaKeepsWhatItHangsOn() throws Exception {
+        Table table = TestTables.handMade();
+        boolean[] brush = new boolean[W * H * L];
+        for (int i = 0; i < brush.length; i++) {
+            int x = i % W, z = (i / W) % L, y = i / (W * L);
+            brush[i] = (x - 7) * (x - 7) + (y - 8) * (y - 8) + (z - 3) * (z - 3) <= 25;
+        }
+        assertTrue(!brush[at(7, 2, 3)] && brush[at(7, 3, 3)], "the mask leaves out y 0 to 2");
+        Smoother.Result bare = Directional.smooth(ridge(7, false), H, L, W, SCENE, table, new Options(), brush, null);
+        assertTrue(IntStream.rangeClosed(6, 9).anyMatch(x -> !STONE.equals(state(bare, at(x, 7 + x - 6, 3)))),
+                "without the vines, the tops cut the ridge's top");
+        Options keep = new Options();
+        keep.set("plants", "keep");
+        int[] vines = ridge(7, true);
+        List<String> changed = new ArrayList<>();
+        for (Options opts : List.of(new Options(), keep)) {
+            Smoother.Result r = Directional.smooth(vines, H, L, W, SCENE, table, opts, brush, null);
+            assertTrue(r.report().changedColumns() > 0, "plants " + opts.plants + ": something changed");
+            changed.addAll(hangsOnChanged(vines, r, table, "plants " + opts.plants));
+        }
+        assertEquals(List.of(), changed, "blocks a vine still hangs on that changed shape");
+    }
+
+    /**
+     * In the top-only smoother nothing is read below the selection, so a plant on the lowest layer is mostly grass. A
+     * plant column that reaches the bottom of the area is loose there only when it is 3 or more blocks high. In the
+     * hole of the grass slope, plants 2 high don't change what happens to the low top beside them; plants 4 high keep
+     * it, and the step's tops beside their upper end, as they are.
+     */
+    @Test
+    void theTopOnlySmootherKeepsWhatAVineOfThreeOrMoreToTheBottomHangsOn() throws Exception {
+        Table table = TestTables.handMade();
+        Options opts = new Options();
+        Smoother.Result bare = Smoother.smooth(hole(0), H, L, W, SCENE, table, opts, null, null);
+        Smoother.Result low = Smoother.smooth(hole(2), H, L, W, SCENE, table, opts, null, null);
+        Smoother.Result vine = Smoother.smooth(hole(4), H, L, W, SCENE, table, opts, null, null);
+        int lowTop = at(4, 1, 4), overIt = at(4, 2, 4);
+        assertAll(
+                () -> assertTrue(!GRASS.equals(state(bare, lowTop)) || !AIR.equals(state(bare, overIt)),
+                        "without plants, the low top beside the hole is smoothed"),
+                () -> assertNotEquals(GRASS, state(bare, at(5, 3, 3)), "without plants, the step's top is smoothed"),
+                () -> assertEquals(state(bare, lowTop) + ", " + state(bare, overIt),
+                        state(low, lowTop) + ", " + state(low, overIt),
+                        "plants 2 high: the low top and the block over it"),
+                () -> assertEquals(List.of(GRASS, AIR, GRASS, GRASS),
+                        List.of(state(vine, lowTop), state(vine, overIt), state(vine, at(5, 3, 3)),
+                                state(vine, at(5, 3, 5))),
+                        "plants 4 high: the low top, the block over it, and the step's tops beside the plants' upper end"));
+    }
+
+    /**
      * That overhang without the lantern, and a chest on its lower layer: on the thin front, or on the block behind it
      * in place of the overhang's upper block, where only the underside is open. The undersides pass may not have
      * either block: no pass changes a block with something built on it.
@@ -610,6 +667,78 @@ class DirectionalTest {
             }
         }
         return blocks;
+    }
+
+    /**
+     * Stone at z 3 and up, from y 0 to a top that is at y foot at x 6 and one block higher for every block east, up to
+     * y 10. West of x 6 and north of z 3 there is only air. With vines, plants hang on its north face at z 2 for x 6 to
+     * 9, from the height of the top beside them down to y 0, the bottom of the area.
+     */
+    private static int[] ridge(int foot, boolean vines) {
+        int[] blocks = new int[W * H * L];
+        for (int x = 6; x < W; x++) {
+            int top = Math.min(foot + x - 6, H - 2);
+            for (int y = 0; y <= top; y++) {
+                for (int z = 3; z < L; z++) {
+                    blocks[at(x, y, z)] = SCENE.indexOf(STONE);
+                }
+                if (vines && x <= 9) {
+                    blocks[at(x, y, 2)] = SCENE.indexOf(POPPY);
+                }
+            }
+        }
+        return blocks;
+    }
+
+    /**
+     * Grass, the same at every z: west of x 5 its top is at y 1; from x 5 east it is at y 3 and one block higher every
+     * two blocks. But at x 5, z 4 there is no ground: a hole down to the bottom of the area, with plants in it from
+     * y 0, the given number high.
+     */
+    private static int[] hole(int plants) {
+        int[] blocks = new int[W * H * L];
+        for (int z = 0; z < L; z++) {
+            for (int x = 0; x < W; x++) {
+                boolean hole = x == 5 && z == 4;
+                int top = x < 5 ? 1 : 3 + (x - 5) / 2;
+                for (int y = 0; y <= top; y++) {
+                    blocks[at(x, y, z)] = SCENE.indexOf(!hole ? GRASS : y < plants ? POPPY : AIR);
+                }
+            }
+        }
+        return blocks;
+    }
+
+    /**
+     * For every plant of the input that is still there in the result: each block beside it that was ground and changed
+     * shape, and the block over it, if it was ground and lost part of its bottom.
+     */
+    private static List<String> hangsOnChanged(int[] blocks, Smoother.Result r, Table table, String label) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < blocks.length; i++) {
+            if (!POPPY.equals(SCENE.get(blocks[i])) || !POPPY.equals(state(r, i))) {
+                continue;
+            }
+            int x = i % W, z = (i / W) % L, y = i / (W * L);
+            int[] sides = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, z > 0 ? i - W : -1, z + 1 < L ? i + W : -1};
+            for (int j : sides) {
+                if (j >= 0 && isGround(table, SCENE.get(blocks[j]))
+                        && table.kind3(SCENE.get(blocks[j])).mask() != table.kind3(state(r, j)).mask()) {
+                    out.add(label + ", beside " + x + "," + y + "," + z + ": " + state(r, j));
+                }
+            }
+            int over = i + W * L;
+            if (y + 1 < H && isGround(table, SCENE.get(blocks[over]))
+                    && (table.kind3(state(r, over)).mask() & Octants.SLAB) != Octants.SLAB) {
+                out.add(label + ", over " + x + "," + y + "," + z + ": " + state(r, over));
+            }
+        }
+        return out;
+    }
+
+    private static boolean isGround(Table table, String state) {
+        int category = table.kind3(state).category();
+        return category == Table.TERRAIN || category == Table.PIECE;
     }
 
     /** A direction's name, or "none". */

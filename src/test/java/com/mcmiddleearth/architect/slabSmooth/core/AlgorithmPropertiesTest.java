@@ -38,6 +38,8 @@ class AlgorithmPropertiesTest {
             "minecraft:stone_stairs[facing=east,half=bottom,shape=straight,waterlogged=true]", "minecraft:bedrock");
     /** The golden tiles run's tile size and margin. */
     private static final int TILE = 16, MARGIN = 5;
+    /** The layers at the bottom of the area that a mask of the loose-plant test leaves out. */
+    private static final int LOWEST_LAYERS_OUT = 3;
 
     private static Table table;
 
@@ -206,11 +208,14 @@ class AlgorithmPropertiesTest {
 
     /**
      * Loose plants keep what holds them, in every path and with either plants option. A loose plant stands on nothing:
-     * going down through plants, the first other block is air, as with vines. On each golden scene and the random hills,
-     * with a poppy in every air cell of every third column that has ground beside it or over it and air under it: for
-     * every loose plant still there after smoothing, the block over it, if it was ground, keeps its four bottom octants,
-     * and each block beside it that was ground keeps its shape. And no plant floats because of the smoothing: of what
-     * held it (something solid or a plant directly above it, something solid on one of its sides), something still does.
+     * going down through plants, the first other block is air, as with vines; how a plant that reaches the bottom of
+     * the area counts is in {@link #loosePlant}. The scenes: each golden scene and the random hills, with a poppy in
+     * every air cell of every third column that has ground beside it or over it and air under it; and a scene of plants
+     * that hang below one another ({@link #hangingPlants}). The paths that take a mask run with one that leaves the
+     * lowest layers out, as a brush or a selection reads more below than it may change. For every loose plant still
+     * there after smoothing, the block over it, if it was ground, keeps its four bottom octants, and each block beside
+     * it that was ground keeps its shape. And no plant floats because of the smoothing: of what held it (something
+     * solid or a plant directly above it, something solid on one of its sides), something still does.
      */
     @Test
     void loosePlantsKeepWhatHoldsThem() throws IOException {
@@ -219,25 +224,41 @@ class AlgorithmPropertiesTest {
         thin.set("min_thickness", "1");
         thinKeep.set("min_thickness", "1");
         thinKeep.set("plants", "keep");
-        Map<String, Map.Entry<String, Options>> paths = new LinkedHashMap<>();
-        paths.put("directional", Map.entry("directional", new Options()));
-        paths.put("directional plants keep", Map.entry("directional", keep));
-        paths.put("tiles", Map.entry("tiles", new Options()));
-        paths.put("tiles plants keep", Map.entry("tiles", keep));
-        paths.put("top", Map.entry("top", new Options()));
-        paths.put("top plants keep", Map.entry("top", keep));
-        paths.put("top min_thickness 1", Map.entry("top", thin));
-        paths.put("top min_thickness 1 plants keep", Map.entry("top", thinKeep));
+        Map<String, Path> paths = new LinkedHashMap<>();
+        paths.put("directional", new Path("directional", new Options(), false));
+        paths.put("directional plants keep", new Path("directional", keep, false));
+        paths.put("directional with a mask", new Path("directional", new Options(), true));
+        paths.put("directional with a mask, plants keep", new Path("directional", keep, true));
+        paths.put("tiles", new Path("tiles", new Options(), false));
+        paths.put("tiles plants keep", new Path("tiles", keep, false));
+        paths.put("tiles with a mask", new Path("tiles", new Options(), true));
+        paths.put("tiles with a mask, plants keep", new Path("tiles", keep, true));
+        paths.put("top", new Path("top", new Options(), false));
+        paths.put("top plants keep", new Path("top", keep, false));
+        paths.put("top min_thickness 1", new Path("top", thin, false));
+        paths.put("top min_thickness 1 plants keep", new Path("top", thinKeep, false));
         List<String> over = new ArrayList<>(), beside = new ArrayList<>(), floating = new ArrayList<>();
         Map<String, Integer> changedPerPath = new LinkedHashMap<>(), checkedPerPath = new LinkedHashMap<>();
-        int loose = 0;
+        int loose = 0, hangingLoose = 0;
+        List<GoldenScenes.Scene> scenes = new ArrayList<>();
         for (GoldenScenes.Scene ground : scenes()) {
-            GoldenScenes.Scene s = withLoosePlants(ground);
+            scenes.add(withLoosePlants(ground));
+        }
+        scenes.add(hangingPlants());
+        for (GoldenScenes.Scene s : scenes) {
             int cols = s.length() * s.width(), n = s.blocks().length;
-            IntPredicate isLoose = i -> loosePlant(s.palette(), s.blocks(), cols, i);
-            loose += count(n, isLoose);
-            for (Map.Entry<String, Map.Entry<String, Options>> path : paths.entrySet()) {
-                Smoother.Result r = run(s, path.getValue().getKey(), path.getValue().getValue(), null);
+            int looseHere = count(n, i -> loosePlant(s.palette(), s.blocks(), cols, i, 1));
+            loose += looseHere;
+            hangingLoose += s == scenes.getLast() ? looseHere : 0;
+            boolean[] mask = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                mask[i] = i / cols >= LOWEST_LAYERS_OUT;
+            }
+            for (Map.Entry<String, Path> path : paths.entrySet()) {
+                String mode = path.getValue().mode();
+                int atTheBottom = "top".equals(mode) ? 3 : 1;
+                IntPredicate isLoose = i -> loosePlant(s.palette(), s.blocks(), cols, i, atTheBottom);
+                Smoother.Result r = run(s, mode, path.getValue().options(), path.getValue().masked() ? mask : null);
                 changedPerPath.merge(path.getKey(), r.report().changedColumns(), Integer::sum);
                 checkedPerPath.putIfAbsent(path.getKey(), 0);
                 String label = s.name() + "/" + path.getKey();
@@ -268,10 +289,11 @@ class AlgorithmPropertiesTest {
                 }
             }
         }
-        int looseCount = loose;
+        int looseCount = loose, hangingCount = hangingLoose;
         List<String> unchanged = changedPerPath.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).toList();
         List<String> unchecked = checkedPerPath.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).toList();
-        assertTrue(looseCount > 0, "no loose plants in the scenes");
+        assertTrue(looseCount > 0 && hangingCount > 0, looseCount + " loose plants in the scenes, " + hangingCount
+                + " of them in the scene of plants that hang below one another");
         assertAll(
                 () -> assertEquals(List.of(), unchanged, "paths in which nothing changed"),
                 () -> assertEquals(List.of(), unchecked, "paths that left no loose plant to check"),
@@ -283,8 +305,13 @@ class AlgorithmPropertiesTest {
                         + first(floating)));
     }
 
-    /** Whether the block at i is a plant whose first block below that isn't a plant is air. */
-    private static boolean loosePlant(List<String> palette, int[] blocks, int cols, int i) {
+    /**
+     * Whether the block at i is a loose plant. Going down from it through plants: if the first other block is air, it
+     * is. If the plants reach the bottom of the area, it is when their column, above and below i, is at least
+     * atTheBottom blocks high: 1 in every direction, where more is read below than may change, and 3 in the top-only
+     * smoother, where a plant on the lowest layer is mostly grass.
+     */
+    private static boolean loosePlant(List<String> palette, int[] blocks, int cols, int i, int atTheBottom) {
         if (table.kind3(palette.get(blocks[i])).category() != Table.DECOR) {
             return false;
         }
@@ -294,7 +321,18 @@ class AlgorithmPropertiesTest {
                 return category == Table.AIR;
             }
         }
-        return false;
+        int high = 0;
+        for (int j = i % cols; j < blocks.length; j += cols) {
+            if (table.kind3(palette.get(blocks[j])).category() != Table.DECOR) {
+                break;
+            }
+            high++;
+        }
+        return high >= atTheBottom;
+    }
+
+    /** A path of the loose-plant test: the mode, its options, and whether it runs with a mask. */
+    private record Path(String mode, Options options, boolean masked) {
     }
 
     /** The blocks east, west, south and north of i, inside the area. */
@@ -529,6 +567,55 @@ class AlgorithmPropertiesTest {
             }
         }
         return new GoldenScenes.Scene(s.name() + "+loose plants", s.height(), s.length(), s.width(), palette, blocks);
+    }
+
+    /**
+     * Plants that hang below one another, as vines do, 24 x 24 and 20 high. West of x 12, ground (grass on dirt on
+     * stone) rises in steps from y 10 to y 13, one block higher where z / 6 is odd. East of it there is no ground down
+     * to the bottom of the area, but a lip of ground two blocks thick sticks out at y 13 and 14, to x 12 to 15 as z
+     * goes. The plants:
+     * <ul>
+     *   <li>on the cliff under the lip, at x 12 from y 12 down, in two rows of z in three: to the bottom of the area,
+     *   or to y 6;</li>
+     *   <li>in chains under the lip, in every other column, from y 12 down: to the bottom, 3 long, or 8 long;</li>
+     *   <li>on the lip's front, from y 14 down past the lip into the air: to the bottom, or 6 long.</li>
+     * </ul>
+     */
+    private static GoldenScenes.Scene hangingPlants() {
+        int h = 20, l = 24, w = 24, stone = 1, dirt = 2, grass = 3, poppy = 4;
+        int[] blocks = new int[h * l * w];
+        for (int z = 0; z < l; z++) {
+            int lipEnd = 13 + z % 4; // the first column east of the lip
+            for (int x = 0; x < w; x++) {
+                int top = x < 12 ? 10 + x / 3 + (z / 6) % 2 : x < lipEnd ? 14 : -1;
+                int bottom = x < 12 ? 0 : 13;
+                for (int y = bottom; y <= top; y++) {
+                    blocks[(y * l + z) * w + x] = y == top ? grass : y >= top - 1 ? dirt : stone;
+                }
+            }
+            int cliff = z % 3 == 0 ? 0 : z % 3 == 1 ? 6 : 13;
+            for (int y = 12; y >= cliff; y--) {
+                blocks[(y * l + z) * w + 12] = poppy;
+            }
+            for (int x = 13; x < lipEnd; x++) {
+                if ((x + z) % 2 == 0) {
+                    int end = switch ((x + z / 2) % 3) {
+                        case 0 -> 0;
+                        case 1 -> 10;
+                        default -> 5;
+                    };
+                    for (int y = 12; y >= end; y--) {
+                        blocks[(y * l + z) * w + x] = poppy;
+                    }
+                }
+            }
+            int front = z % 2 == 0 ? 0 : 9;
+            for (int y = 14; y >= front; y--) {
+                blocks[(y * l + z) * w + lipEnd] = poppy;
+            }
+        }
+        return new GoldenScenes.Scene("hanging plants", h, l, w,
+                List.of(AIR, "minecraft:stone", "minecraft:dirt", "minecraft:grass_block", POPPY), blocks);
     }
 
     /** One column in three, in a diagonal pattern. */

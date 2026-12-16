@@ -146,7 +146,9 @@ public final class Directional {
 
         /**
          * Whether block i is a loose plant: a plant that stands on nothing, such as a vine. Going down from it through
-         * plants, the first other block is air. The bottom of the area counts as something to stand on.
+         * plants, the first other block is air, or there is none: the plants reach the bottom of the area. A brush or
+         * a selection reads at least two layers below what may change, so such plants beside a block that may change
+         * are taller than an ordinary plant.
          */
         boolean loosePlant(int i) {
             if (!plant(i)) {
@@ -157,7 +159,7 @@ public final class Directional {
                     return kind(j).category() == AIR;
                 }
             }
-            return false;
+            return true;
         }
 
         /**
@@ -380,12 +382,13 @@ public final class Directional {
      * no plant.
      *
      * <p>A loose plant stands on nothing, as a vine does: going down from it through plants, the first other block is
-     * air ({@link World#loosePlant}). It holds on to the blocks over it and beside it. A block with a loose plant
-     * under it belongs to no wall pass, as with something built under it. A block with a loose plant beside it belongs
-     * only to the wall pass that faces the plant, and with loose plants on two or more sides to none. The facing pass
-     * applies the plants option: with plants keep it leaves the block alone, and with plants remove, where it changes
-     * the block, it takes the plant and the plants that hang from it. No pass puts a piece into the air under a
-     * hanging plant, so a loose plant stays loose through every pass. A plant that reaches the ground isn't loose.
+     * air, or the plants reach the bottom of the area ({@link World#loosePlant}). It holds on to the blocks over it and
+     * beside it. A block with a loose plant under it belongs to no wall pass, as with something built under it. A
+     * block with a loose plant beside it belongs only to the wall pass that faces the plant, and with loose plants on
+     * two or more sides to none. The facing pass applies the plants option: with plants keep it leaves the block
+     * alone, and with plants remove, where it changes the block, it takes the plant and the plants that hang from it.
+     * No pass puts a piece into the air under a hanging plant, so a loose plant stays loose through every pass. A
+     * plant that ends on anything other than air, such as the ground or water, isn't loose.
      */
     static byte[] owners(World world, Options opts) {
         int h = world.h, l = world.l, w = world.w, n = world.n;
