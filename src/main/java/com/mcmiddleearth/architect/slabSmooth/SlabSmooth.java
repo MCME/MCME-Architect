@@ -35,12 +35,12 @@ import java.util.logging.Level;
  * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch. Each player
  * keeps the options they changed, on top of the new defaults, and keeps the pack they named while the new packs still
  * know it; a named pack that is gone goes back to automatic. A restart forgets all of it. The new packs take over the
- * tables the old ones have built, so no pack is read again and nobody is told to try again. Each of those packs is
- * checked one tick after the reload, as the default pack is read, or else at its first use; if its inventory, its pack
- * or the settings that shape its table changed, it is built again, and its table stays in use until the new one is
- * ready. The jobs stay: they hold the server-wide lock and the running job, and read the new parts when the next job
- * starts. A brush asks for its context at every click, so one bound before a reload uses the new parts, and one bound
- * before a disable does nothing.
+ * tables the old ones have built, so a pack that was ready stays ready and nobody is told to try again. Each of those
+ * packs is checked one tick after the reload, as the default pack is read, or else at its first use; it is read again
+ * only if something its table is built from changed (its zip or address, its inventory, the settings that shape the
+ * table, the versions), and its old table stays in use until the new one is ready. The jobs stay: they hold the
+ * server-wide lock and the running job, and read the new parts when the next job starts. A brush asks for its context
+ * at every click, so one bound before a reload uses the new parts, and one bound before a disable does nothing.
  */
 public final class SlabSmooth {
 
@@ -291,7 +291,7 @@ public final class SlabSmooth {
                 given.sources(), new Packs.Versions(Bukkit.getMinecraftVersion(), owner.getPluginMeta().getVersion()),
                 SlabSmooth::validState, SlabSmooth::hasBlockEntity);
         if (before != null) {
-            packs.adopt(before.packs()); // the tables built so far, so no pack is read again
+            packs.adopt(before.packs()); // the tables built so far: a pack that was ready stays ready
         }
         PlayerOptions options = before == null ? new PlayerOptions(defaults)
                 : new PlayerOptions(defaults, before.options(), packs.names()::contains);

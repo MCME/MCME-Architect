@@ -2230,8 +2230,18 @@ world** until an admin switches it on for that world (see [Setting up smoothing]
 | `/sls area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]` | Smooths a box by its corners, in any world, without being there. For trusted staff. |
 | `//undo` | Takes back the last brush click, selection or area. On FastAsyncWorldEdit, undo an area from inside the world it changed. |
 | `//mask` | Works with the brush as usual: `//mask stone` smooths only stone. |
+| `/tool none` | With the brush's item in your hand: takes the brush off that item. On FastAsyncWorldEdit this needs the WorldEdit node `worldedit.tool.none`. |
 
 You do not need `//perf`: the pieces are placed without block updates, so they keep their shape.
+
+After `/sls selection`, the reply looks like this:
+
+```text
+Smoothed 186 of 1204 surfaces, 243 blocks: 88 slabs, 37 stairs, 12 top slabs, 41 vertical slabs, 15 plants removed [Mordor pack] (612 ms). //undo reverts it.
+```
+
+It says how many surfaces changed, of those that could, how many blocks that took, which pieces were placed, and which
+pack and how long it took. With `surfaces top` it counts columns instead of surfaces.
 
 If a command answers that you have no permission, ask an admin for the node it needs (see [Permissions for
 smoothing](#permissions-for-smoothing)).
@@ -2239,7 +2249,8 @@ smoothing](#permissions-for-smoothing)).
 ### What smoothing changes
 
 - **Terrain blocks and their pieces.** By default that means the blocks that your pack's build inventory keeps under
-  its `Terra` category. Smoothing places the slabs, stairs and vertical slabs that go with them, and removes blocks
+  its `Terra` category: the `Terra` tab of the inventory (see [The build inventory](#the-build-inventory)), which holds
+  the pack's terrain blocks. Smoothing places the slabs, stairs and vertical slabs that go with them, and removes blocks
   where it cuts into the ground.
 - **Air and plants next to them.** Grass and flowers on ground that changes are removed, unless you set
   `plants keep`.
@@ -2254,12 +2265,15 @@ smoothing](#permissions-for-smoothing)).
   the side of a terrain block, such as a ladder or a sign, is not protected this way: part of that side can still be
   cut away.
 - **Vines and other hanging plants keep the blocks they hang from.** A hanging plant is one with air under its lowest
-  block, such as a vine on a cliff or weeping vines under an overhang. Smoothing does not change the blocks beside
-  it, and only smooths the top of the block above it, unless it smooths the face the plant is on. There `plants`
-  decides: with `plants keep` the block stays; with `plants remove` the block is smoothed, and the plant goes, with the
-  plants that hang from it, down to one that is attached to a block of its own. If part of what would go is outside
-  your selection or brush, the block stays. Smoothing also puts no slab or stair into the air under a hanging plant. A
-  vine that reaches the ground counts as a plant on the ground: the blocks beside it are smoothed as before.
+  block, such as a vine on a cliff or weeping vines under an overhang. Smoothing does not change the shape of the
+  blocks beside it, and only smooths the top of the block above it, unless it smooths the face the plant is on. (Where
+  a top is cut, the block under it can take the top's material, so the ground keeps its colour; its shape stays.) Where
+  it smooths the face the plant is on, `plants` decides: with `plants keep` the block stays; with `plants remove` the block is
+  smoothed, and the plant goes, with the plant block right above it and the plants that hang below it, down to one
+  that is attached to a block of its own. Where the block only becomes a full block, the plant stays. If part of what
+  would go is outside your selection or brush, the block stays. Smoothing also puts no slab or stair into the air
+  under a hanging plant. A vine that reaches the ground counts as a plant on the ground: the blocks beside it are
+  smoothed as before.
 
 > [!WARNING]
 > **Buildings made of terrain blocks get smoothed too.** Smoothing does not know what a block is part of. A wall or a
@@ -2271,9 +2285,12 @@ smoothing](#permissions-for-smoothing)).
 
 ### Which pack it uses
 
-Smoothing places the pieces of the pack the terrain is built in: the pack of the RP region you are working in. The
-same block looks different in each pack, so each pack has its own table of which block goes with which piece. After a
-smoothing, the reply shows the pack it used, for example `[Mordor]`.
+Smoothing places the pieces of the pack the terrain is built in: the pack of the RP region you are working in. An RP
+region (resource pack region) is an area that staff have given a pack, so that players who walk in get that pack (see
+[Resource pack regions](#resource-pack-regions)). The same block looks different in each pack, so each pack has its
+own table: a list, which Architect builds from the pack, of which block goes with which piece. After a selection or an
+area, the reply shows the pack it used, for example `[Mordor pack]`. After a brush click it shows `[Mordor]`, or
+nothing when it fell back to the default pack.
 
 - **Outside every RP region**, it uses your own pack, and then the default pack (`defaultPack`, `Human` unless the
   admin changed it).
@@ -2295,63 +2312,76 @@ smoothing, the reply shows the pack it used, for example `[Mordor]`.
   back to following the RP region. `/sls pack` alone shows what applies where you stand.
 - `/sls packs` lists the packs and the state of each one's table.
 - The first time anyone smooths in a pack's region after a restart, you may see `Reading the Mordor pack (region) for
-  the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the default pack is read in the background after every start.
-  `/architect reload` does not read the packs again: a pack that was ready stays ready.
+  the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the
+  default pack is read in the background after every start. After `/architect reload`, a pack that was ready stays
+  ready. It is read again only if its inventory, its zip or the settings that shape its table changed, and its old
+  table is used until then.
 
 ### Good to know
 
+**What is safe**
+
 - **Terrain blocks only, unless you ask.** Other blocks that have slabs and stairs of their own, such as bricks, roof
   tiles or a rock that a pack keeps under another category, are left alone. `/sls set blocks all` smooths those too,
-  with your brush, selections and areas. It needs the permission `architect.slabSmooth.allBlocks`, which `architect.slabSmooth`
-  does not include. When an edit finds nothing to do but such a block is nearby, the reply says so, if you may use
-  `blocks all`. Without the permission, `blocks all` has no effect, and a reply ends with `blocks all needs a permission
-  of its own, so only terrain was smoothed.` while your settings say `blocks all`; `/sls options` then shows `blocks=all
-  (needs a permission; terrain is used)`.
-- **Repeated passes smooth more.** Brushing the same spot again and again slowly flattens it, like WorldEdit's smooth
-  brush.
-- **What it can do depends on the block.** A block with vertical slabs, stairs and top slabs in the inventory gets its
-  cliffs and overhangs smoothed. A block with only a slab (such as grass in RP-Human) gets only its tops smoothed. A
-  block with no pieces at all is left alone.
+  with your brush, selections and areas. It needs the permission `architect.slabSmooth.allBlocks`, which
+  `architect.slabSmooth` does not include. When an edit finds nothing to do but such a block is nearby, the reply says
+  so, if you may use `blocks all`. Without the permission, `blocks all` has no effect. While your settings say
+  `blocks all`, the reply after a selection or an area then ends with `blocks all needs a permission of its own, so
+  only terrain was smoothed.`, and `/sls options` shows `blocks=all (needs a permission; terrain is used)`, or
+  `blocks=all* (needs a permission; terrain is used)` where the server's default is `terrain`.
 - **Sharp edges stay sharp.** The edge between a flat top and a cliff of 3 or more blocks (`cliff 6` half blocks) is
   left alone.
 - **Tight crevices stay open.** Nothing is placed into a gap that is 1 block wide, except a plain slab on its floor.
+- **At the lower edge of a selection**, a cut top may sit on a block that keeps its own top colour. That is expected:
+  nothing outside the selection changes.
+- **Changes made while it runs are left alone.** Smoothing reads the area, works out the result, and then writes it.
+  Blocks that you or someone else changed in between are not overwritten, and the reply says how many. Each block is
+  checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
+  writes the edit can still be overwritten, and is then part of that smoothing's `//undo`. On plain WorldEdit nothing
+  comes between.
+- **It never generates the land it smooths.** A selection or box that reaches land that has not been generated is
+  refused, and nothing is generated for it. While a smoothing runs, the server loads the land up to two chunks around
+  the area, as it would around a player standing there: next to land that has not been generated, it generates that
+  strip.
+
+**The limits**
+
+- **What it can do depends on the block.** A block with vertical slabs, stairs and top slabs in the inventory gets its
+  cliffs and overhangs smoothed. A block with only a slab (such as grass in RP-Human) gets only its tops smoothed. A
+  block with no pieces at all is left alone.
+- **Repeated passes smooth more.** Brushing the same spot again and again slowly flattens it, like WorldEdit's smooth
+  brush.
 - **The brush is a sphere** with `surfaces all`, so working on a cliff face does not touch the top of the cliff. With
   `surfaces top` it is a cylinder of the same radius that reaches its radius plus 8 blocks above and below your click
   (20 at radius 12). It smooths the top it finds in each column, so under an overhang it can reshape the overhang's top
   above your click.
 - **A selection with `surfaces top`** must be a box, a polygon or a cylinder. Other shapes are refused with `With
   surfaces top, select a box, polygon or cylinder.`
-- **At the lower edge of a selection**, a cut top may sit on a block that keeps its own top colour. That is expected:
-  nothing outside the selection changes.
 - **One smoothing at a time on the whole server.** A selection or area that starts while another runs is told `Another
-  smoothing is running; try again in a moment.` A job over 4,096 columns (with the margin) says `Smoothing <n> columns...` when it starts, and a big one takes
-  a few seconds; the reply tells you when it is done.
-- **Changes made while it runs are left alone.** Smoothing reads the area, works out the result, and then writes it.
-  Blocks that you or someone else changed in between are not overwritten, and the reply says how many. Each block is
-  checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
-  writes the edit can still be overwritten, and is then part of that smoothing's `//undo`. On plain WorldEdit nothing
-  comes between.
-- **A smoothing is dropped** if you leave the world (for a selection) or the server before it writes, because you could
-  not undo it. Nothing changes then.
+  smoothing is running; try again in a moment.` A job over 4,096 columns (with the margin) says `Smoothing <n>
+  columns...` when it starts, and a big one takes a few seconds; the reply tells you when it is done.
+- **The console** can run only `/sls help`, `/sls packs` and `/sls packs rebuild`. `area` is for players, because
+  console edits have no `//undo`.
+
+**Undo**
+
 - **Every smoothing is one `//undo` step**, also when it stopped at your WorldEdit block limit (`Too many blocks for
   your WorldEdit limit; partly done, //undo reverts it.`). FastAsyncWorldEdit keeps the undo history per world: undo an
   area from inside the world it changed, even when you ran `/sls area` from another one. On plain WorldEdit the history
   is per player, so `//undo` works from any world.
-- **It never generates the land it smooths.** A selection or box that reaches land that has not been generated is
-  refused, and nothing is generated for it. While a smoothing runs, the server loads the land up to two chunks around
-  the area, as it would around a player standing there: next to land that has not been generated, it generates that
-  strip.
-- **Wrong pieces?** If a block gets pieces that do not belong to it, tell an admin which block and which piece. They
-  can correct it in the config (see [Packs, tables and downloads](#packs-tables-and-downloads)).
-- **The console** can run only `/sls help`, `/sls packs` and `/sls packs rebuild`. `area` is for players, because
-  console edits have no `//undo`.
+- **A smoothing is dropped** if you leave the world (for a selection) or the server before it writes, because you could
+  not undo it. Nothing changes then.
+- **Wrong pieces?** `//undo` takes them back. If a block gets pieces that do not belong to it, tell an admin which
+  block and which piece. They can correct it in the config (see [Packs, tables and downloads](#packs-tables-and-downloads)).
 
 ### Your smoothing settings
 
 `/sls set <name> <value>` changes your own settings. They apply to your selections, areas and brush right away.
-`/sls options` shows them (a `*` marks a changed one), and `/sls reset` goes back to the defaults and to the automatic
-pack. Your settings and the pack you named are forgotten when the server restarts, not at `/architect reload`. After a
-reload they stay, on top of the new defaults; a pack you named that is gone after the reload goes back to automatic.
+`/sls options` shows them (a `*` marks a value that differs from the server's default), and `/sls reset` goes back to
+the defaults and to the automatic pack. Your settings and the pack you named are forgotten when the server restarts,
+not at `/architect reload`. After a reload they stay, on top of the new defaults: a value you set stays yours, also
+when it now equals the default and so shows no `*`. A pack you named that is gone after the reload goes back to
+automatic.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -2391,6 +2421,9 @@ The rows from `cost_fill` on are for fine tuning. Leave them alone unless an adm
 Tab completion and `/sls help` show only what you may use. Selections, areas and the brush also need the module switch
 of the world they work in; `set`, `options`, `reset`, `pack` and `packs` work in any world.
 
+**Tip for `/sls area`:** give the box only the height that the terrain needs, from a little below its lowest ground to
+a little above its highest. A box that is less tall is read and smoothed faster.
+
 ### Setting up smoothing
 
 This part is for server admins.
@@ -2414,7 +2447,9 @@ modules:
   in the next tick. Right after a start or a reload, and in a world loaded since, the first click can answer `SlabSmooth
   is still checking this world; click again.` and change nothing; the next click works. One tick after a start or a
   reload, every loaded world's switch has been read.
-- A server where no world has the switch on starts no thread, reads no pack and downloads nothing.
+- A server where no world has the switch on starts no thread, reads no pack and downloads nothing, until an admin runs
+  `/sls packs rebuild`. That command works whatever the switches say: it reads the packs, and downloads what is not
+  in the cache yet.
 - `/architect reload` reads the switches and the `slabSmooth` section of `config.yml` again. **Every player keeps
   their `/sls` settings and chosen pack**: a setting a player changed stays, and the others follow the new defaults. A
   chosen pack that is gone after the reload goes back to automatic. A smoothing that is running finishes with the
@@ -2428,14 +2463,17 @@ modules:
 
 | Node | Default | Allows |
 |---|---|---|
-| `architect.slabSmooth` | op | `/sls` itself: `help`, your own settings (`set`, `options`, `reset`), `pack` and `packs`. **Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`.** Without it the command is hidden. |
+| `architect.slabSmooth` | op | `/sls` itself: `help`, your own settings (`set`, `options`, `reset`), `pack` and `packs`. **Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`.** Without it, `/architect help` does not list `/sls`, and tab completion offers only the subcommands of the player's other nodes. `/sls` itself stays a command for everyone. |
 | `architect.slabSmooth.selection` | op | `/sls selection`. |
 | `architect.slabSmooth.brush` | op | `/sls brush`, and every click of a bound brush. |
 | `architect.slabSmooth.area` | op | `/sls area`: a box in any world. For trusted staff. |
 | `architect.slabSmooth.allBlocks` | op | `/sls set blocks all`. **Not included in `architect.slabSmooth`**, and checked again whenever a smoothing starts or the brush clicks, so taking it away takes effect at once, also when `blocks: all` is set under `defaults` in `config.yml`. |
 | `architect.slabSmooth.admin` | op | `/sls packs rebuild`. |
 
-None of them is in a rank bundle, so give them by name. A LuckPerms group with `architect.*` gets all six,
+`/sls selection`, `brush` and `area` each check only their own node, not `architect.slabSmooth`. A player with only
+`architect.slabSmooth.area` can smooth areas, but cannot use `/sls help` or change their settings.
+
+None of the six nodes is in a rank bundle, so give them by name. A LuckPerms group with `architect.*` gets all six,
 `architect.slabSmooth.allBlocks` included, because LuckPerms applies wildcards unless `apply-wildcards` is off in its
 config. Architect checks only Bukkit permissions, so this works with LuckPerms and any other permissions plugin, and a
 change applies at once. A sensible split gives builders `architect.slabSmooth`, senior builders also
@@ -2466,6 +2504,7 @@ Builders also need the WorldEdit nodes they use with it. They usually have them 
 | `worldedit.wand`, `worldedit.selection.*` | Making the selection for `/sls selection`. |
 | `worldedit.history.undo`, `worldedit.history.redo` | `//undo` and `//redo` of a smoothing. |
 | `worldedit.brush.options.mask` | `//mask` on the brush (optional). |
+| `worldedit.tool.none` | `/tool none`, which takes the brush off an item. Only FastAsyncWorldEdit asks for it. |
 
 Binding the smoothing brush needs no `worldedit.brush.*` node; `architect.slabSmooth.brush` is the only check.
 
@@ -2556,24 +2595,19 @@ A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line.
 
 #### What smoothing does to the server
 
-- **Files.** It writes only inside `plugins/MCME-Architect/slabSmooth/`: `tables/` (each pack's table, fingerprint and
-  report, a few hundred KB) and `cache/`. It keeps nothing about players on disk.
-- **Brush clicks** are handled like any WorldEdit brush. On FastAsyncWorldEdit they run off the main thread.
-- **Selections and areas** are read in slices of about 10 ms per tick. Chunks that are not loaded are loaded by Paper
-  in the background, never generated, and an area with any ungenerated chunk is refused first. Then its chunks are held
-  with a chunk ticket until the result is written, which makes Paper load the land up to two chunks around them, as for
-  a player standing there, and generate it where needed. The smoothing runs on a worker thread of its own, with
-  `surfaces all` in 64 by 64 tiles. On FastAsyncWorldEdit, the write runs off the main thread too.
-- **Land nobody has visited.** The first time an area of land that nobody has visited is smoothed, such as freshly
-  generated or imported terrain, the server can have one or two slow ticks of around a tenth of a second. That is
-  Minecraft finishing the land's generation, which a player walking there would set off too. Land that has been visited
-  before does not do this.
-- **Limits.** One selection or area at a time on the server; `maxColumns`, `maxCells` and `maxSeconds`; and a cap on
-  the work in one pass. Players who go over are told, and nothing changes.
-- **Memory.** Two tables per pack in use, and per-player settings, which are forgotten at a restart.
-- **Errors.** Players see a short message; the details go to Architect's log. If WorldEdit or the server is not what
-  this build was made for, smoothing switches itself off with one warning in the log, leaves the rest of Architect
-  running, and `/sls` answers `SlabSmooth is unavailable: …` until the next restart.
+- **Files.** It writes inside `plugins/MCME-Architect/slabSmooth/`: `tables/` (a few hundred KB per pack) and
+  `cache/` (the downloads). Reading a world's switch can also write `WorldConfig/defaultWorldConfig.yml`, to add the
+  switch as `false` where it is missing. It keeps nothing about players on disk.
+- **Load.** One selection or area runs at a time on the server. It is read in slices of about 10 ms per tick, and
+  smoothed on a thread of its own at the lowest priority. On land that nobody has visited yet, such as freshly
+  generated or imported terrain, one tick can take about 80 ms, where a tick should take at most 50 ms: a short hitch,
+  once. That is Minecraft finishing the land's generation, as it does when a player first walks there.
+- **Limits.** The brush has only its radius limit (`brush.maxRadius`). Selections and areas also have the size limits
+  (`maxColumns`, `maxCells`), the time limit (`maxSeconds`) and a cap on the work in one pass. A player who goes over
+  is told, and nothing changes.
+
+The Developer Manual has the rest: threads, chunk loading, memory and errors (see
+[Terrain smoothing](DEV_MANUAL.md#terrain-smoothing) there).
 
 #### FastAsyncWorldEdit and region restrictions
 
@@ -3453,7 +3487,7 @@ for example `/mcme-architect:undo`, which helps when another plugin has a comman
 | `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]`, `/rp list [filter]`, `/rp create\|edit\|remove <region>` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table, manages RP regions. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
 | `/biometune` | `/biometune [edit] [biome\|here]`, `info`, `set`, `unset`, `copy`, `undo`, `revert`, `status`, `preview`, `spares`, `claim`, `label` | Live biome tuning: the editor and its commands. | `architect.biomeTune` | [Biome tuning](#biome-tuning) |
 | `/biometune` (save, publish, admin) | `/biometune save <biome>`; `/biometune publish [world\|server]`, `/biometune preview <player>`; `/biometune spares add <count>`, `selftest [biome]`, `debug …` | Writes a biome to its datapack file; refreshes other players; admin tools. | `architect.biomeTune.save` for `save`; `architect.biomeTune.publish` for `publish` and `preview <player>`; `architect.biomeTune.admin` for the rest | [Biome tuning](#biome-tuning) |
-| `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`, plus `architect.slabSmooth.selection` for `selection`, `.brush` for `brush`, `.area` for `area`, and `.allBlocks` for `set blocks all` | [Terrain smoothing](#terrain-smoothing) |
+| `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`; `selection`, `brush` and `area` need only their own node (`architect.slabSmooth.selection`, `.brush`, `.area`), and `set blocks all` also needs `.allBlocks` | [Terrain smoothing](#terrain-smoothing) |
 | `/slabsmooth packs rebuild` | `/sls packs rebuild [pack]` | Reads the packs again now. Works from the console too, like `help` and `packs`. | `architect.slabSmooth.admin` | [Terrain smoothing](#terrain-smoothing) |
 
 - If `/undo` or `/redo` reaches WorldEdit instead of Architect, use Architect's aliases (`/un`, `/re`) or
@@ -3707,6 +3741,11 @@ Each entry gives the symptom, the cause and the fix.
 - **`/biometune` answers "Biome tuning is unavailable on this server version".** Cause: biome tuning could not start on
   this Paper build; the rest of Architect keeps working. Fix: read the problem in Architect's log. Biome tuning reads
   Minecraft's internals, so after a Paper update it may need a newer Architect.
+- **Architect's log says `Biome tuning cannot replay logins on …` at start, and previews answer `Live preview is not
+  available on this server right now.`** Cause: biome tuning cannot find the parts of Paper it needs to replay a
+  player's login during a refresh. Where a plugin listens to Paper's login event (LuckPerms does), Paper then refuses to
+  refresh the players; the rest of biome tuning keeps working. Fix: players see the edits after switching servers and
+  back, or rejoining. After a Paper update, a newer Architect may be needed.
 - **Labels, claims or `/biometune spares add` fail with "there is no pack folder".** Cause: the folder named in
   `biomeTuning.targetPack` (default `bukkit`) does not exist in the main world's `datapacks/` folder; Paper 26.2 no
   longer creates it. Fix: create it with a `pack.mcmeta`, or set another pack and restart.
@@ -3739,7 +3778,7 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   update.
 - **`WorldEdit isn't available on this server, so SlabSmooth can't edit.`** Cause: neither WorldEdit nor
   FastAsyncWorldEdit is enabled. Fix: install one and restart.
-- **No permission, or `/sls` is not in the tab list.** Cause: the player lacks the node. Fix: see
+- **No permission, or tab completion offers no `/sls` subcommands.** Cause: the player lacks the node. Fix: see
   [Permissions for smoothing](#permissions-for-smoothing). `architect.slabSmooth` alone is enough for the selection and
   the brush; `area`, `blocks all` and `packs rebuild` have nodes of their own.
 - **`Make a WorldEdit selection first (//wand, or //pos1 and //pos2).`** Cause: no selection. Fix: select first.
@@ -3776,7 +3815,8 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   overlapping regions different weights.
 - **`Reading the <pack> pack (…) for the first time; /sls packs shows when it is ready.`** Cause: the pack's table is
   being read, or downloaded. This happens once per pack after a restart, not after `/architect reload`, where a pack
-  that was ready keeps its table. Fix: wait, and repeat. `/sls packs` shows how far it is.
+  that was ready keeps its table. It does come once more for a pack that was still being read for the first time when
+  the reload came. Fix: wait, and repeat. `/sls packs` shows how far it is.
 - **`The <pack> pack (…) can't be used: …`.** Cause: the table could not be built. Typical causes: no download address under
   `ServerResourcePacks`, no inventory folder `inventories/block/<pack>/`, a download that failed, took longer than 10
   minutes or did not match its SHA-1, or `download: false` without the zip in `slabSmooth/packs/`. The text after the colon says which. Fix: correct it, then `/sls packs rebuild <pack>`.

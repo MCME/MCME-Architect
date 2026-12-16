@@ -253,10 +253,11 @@ final class Packs implements TableSource, Closeable {
 
     /**
      * Takes the tables the packs before a reload have built, for every pack the sources still list, with the
-     * fingerprint and status of each, so no pack is read again and nobody is told to try again. The first check of
-     * such a pack keeps its table if nothing changed, or builds it again while the table stays in use. A failed build
-     * isn't taken: the first check tries it again. Main thread, before previous is closed: it touches no file and
-     * doesn't wait for the worker, and what the old worker does after this stays with the old packs.
+     * fingerprint and status of each, so a pack that was ready stays ready and nobody is told to try again. The first
+     * check of such a pack keeps its table if nothing its table is built from changed, or builds it again while the
+     * old table stays in use. A failed build isn't taken: the first check tries it again. Main thread, before previous
+     * is closed: it touches no file and doesn't wait for the worker, and what the old worker does after this stays with
+     * the old packs.
      */
     void adopt(Packs previous) {
         List<String> known = sources.packs();

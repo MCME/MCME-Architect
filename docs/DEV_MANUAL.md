@@ -396,10 +396,13 @@ These come from comments and patterns in the test suite:
 7. `ViewDistanceManager.loadViewDistances()`.
 8. `MapLayers.start(...)`, with the layers that `config.yml` switches on, then `GamemodeSwitcher.updateRunning()`.
 9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. The new packs take over the tables
-   the old ones built (`Packs.adopt`), so no pack is read again. Each player's changed options and
+   the old ones built (`Packs.adopt`), so a pack that was ready stays ready. It is read again only when something its
+   table is built from changed (its zip or address, its inventory, the settings that shape the table, the versions),
+   and the old table is used until the new one is ready. Each player's changed options and
    named pack carry over into the new player options; a named pack the new packs do not know is dropped.
    It does nothing in `onEnable`'s first load, because `SlabSmooth.enable` comes after it, and nothing while terrain
-   smoothing is switched off.
+   smoothing is unavailable (`SlabSmooth.isAvailable()` is false). Whether a world has the module on does not matter
+   here: only the check one tick later leaves the packs alone where no loaded world has it on.
 
 The steps are not isolated from each other. An exception in one stops the rest, and the sender of `/architect reload`
 gets Bukkit's internal-error message.
@@ -557,7 +560,7 @@ keys that are read only once.
 
 | File | Meaning |
 |---|---|
-| `WorldConfig/defaultWorldConfig.yml` | Defaults for every world. Created when missing, with every module `true` and the built-in lists |
+| `WorldConfig/defaultWorldConfig.yml` | Defaults for every world. Created when missing, with every module `true` except `modules.command.slabSmooth`, written as `false`, and the built-in lists |
 | `WorldConfig/<world>.yml` | Overrides for one world. Created holding only an explanatory `WorldConfiguration` key |
 | `WorldConfig/server.yml` | A pseudo-world. Only its `modules.command.fullBrightness` is read, to decide whether `/fbt` is bound at all |
 
@@ -600,7 +603,9 @@ if (!PluginData.isModuleEnabled(player.getWorld(), Modules.COPY_PASTE)) {
 - **Asking about a world writes its file.** `getOrCreateWorldConfig` builds a `WorldConfig` for a world it does not
   know yet, and the constructor saves `<world>.yml` if it is missing. Code that must not create files for unknown
   worlds avoids the call; the map layers do this for unloaded worlds.
-- A key missing from both files counts as on, and is written into `defaultWorldConfig.yml` as `true`.
+- A key missing from both files counts as on, and is written into `defaultWorldConfig.yml` as `true`. The exception is
+  `modules.command.slabSmooth`: terrain smoothing's `ModuleSwitch` asks `WorldConfig.isModuleEnabled` with `false`, so a
+  missing key counts as off and is written as `false`.
 - Each lookup logs `isEnabled? <key>` at Architect's debug level 40.
 - Switches change when someone edits the YAML and runs `/architect reload`. Only `/chunkupdate auto` writes one from the
   game, through `PluginData.setModuleEnabled`.
@@ -1042,8 +1047,10 @@ player back through the configuration phase:
    - marked: the bridge switches the player past Paper's guard (vanilla's `switchToConfig()`), and the refresh is
      flagged to replay the login. `/biometune debug refresh <player> bypass` forces this route.
 
-   Paper fires `PlayerQuitEvent` inside either call, and the coordinator removes the quit message. If no quit fires,
-   Paper refused, and chat says that live preview is not available on this server.
+   Paper fires `PlayerQuitEvent` inside either call, and the coordinator removes the quit message. A refresh is
+   refused in two ways: the call returns and no quit fired, so the player is still in the world (on Paper's route,
+   Paper refused, and its warning is in the server log); or the switch past Paper's guard throws before the player
+   left the world. Either way chat says that live preview is not available on this server.
 2. Paper fires `PlayerConnectionReconfigureEvent` on a network thread, so the coordinator hands the rest to the main
    thread. The client waits in the configuration phase until then.
    - A flagged refresh first replays Paper's own login step (`replayLegacyLogin`). It builds the player object that
