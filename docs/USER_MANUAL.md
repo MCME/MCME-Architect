@@ -2480,7 +2480,7 @@ commented lines are the defaults. Remove the `#` of the section line and of the 
 | `download` | `true` | Download the packs and the client jar (see [Packs, tables and downloads](#packs-tables-and-downloads)). |
 | `terrainCategories` | `[Terra]` | The inventory categories (`inventories/block/<pack>/*.yml`) that hold terrain. |
 | `plantCategories` | `[Plant, Crop]` | The inventory categories of plants, which are removed or kept where the ground under them changes. `[]` is allowed and means no plants. |
-| `lookTolerance` | `10` | The largest difference in look (average colour and contrast) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture. There is no upper limit. A piece named after the block ("Continental Sand Slab" for "Continental Sand") may differ by up to 40, or by `lookTolerance` where that is higher. |
+| `lookTolerance` | `10` | The largest difference in look (average colour and contrast) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture, plus pieces named after the block and the pieces listed under `pairs`. There is no upper limit. A piece named after the block ("Continental Sand Slab" for "Continental Sand") may differ by up to 40, or by `lookTolerance` where that is higher. A piece under `pairs` is used whatever its look. |
 | `vanilla.clientJar` | empty | A Minecraft client jar to read instead of downloading one. |
 | `brush.maxRadius` | `12` | The largest brush radius, at most 32. A larger `//size` is cut to it at every click. |
 | `selection.maxColumns` | `65536` | The most columns (x by z) a selection or area may read, with the margin that is read around it (5 blocks at the default settings), at most 1048576. |
