@@ -360,6 +360,7 @@ public class RpCommand extends AbstractArchitectCommand {
                     region = new RpRegion(args[1],weRegion);
                     RpManager.saveRpRegion(region);
                     RpManager.addRegion(region);
+                    RpRegionLog.created(cs, region);
                     RpManager.getRegionEditConversationFactory().start((Player)cs, region);
                     return true;
                 case "remove":
@@ -368,6 +369,7 @@ public class RpCommand extends AbstractArchitectCommand {
                         return true;
                     }
                     RpManager.removeRegion(region.getName());
+                    RpRegionLog.removed(cs, region);
                     return true;
                 case "list":
                     

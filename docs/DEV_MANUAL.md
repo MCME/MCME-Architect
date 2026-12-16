@@ -984,6 +984,8 @@ blocks.
   one, it sends the region's pack.
 - `/rp create` and `/rp edit` start a chat conversation (`RegionEditConversationFactory`, `RegionEditPrompt`). Every
   change saves the file and marks the RP-region map layer as changed (`RpManager.updateDynmapRegions`).
+- `RpRegionLog` logs who made, changed or deleted a region. `RegionEditPrompt.acceptInput` describes the region before
+  and after each input and logs what differs, so an editor command you add is logged without code of its own.
 
 #### Releases
 

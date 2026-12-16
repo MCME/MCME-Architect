@@ -1,15 +1,20 @@
 package com.mcmiddleearth.architect.serverResoucePack;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.serverResoucePack.RegionEditConversation.RegionEditPrompt;
+import com.sk89q.worldedit.math.BlockVector2;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.CuboidRegion;
+import com.sk89q.worldedit.regions.Polygonal2DRegion;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.world.World;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.conversations.ConversationContext;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +27,12 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,8 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// Who may list, make, edit and delete RP regions. The tests have no WorldEdit plugin, so /rp create stops at the
-// WorldEdit step. One mock/load per class.
+// Who may list, make, edit and delete RP regions, and what Architect's log says of each change. The tests have no
+// WorldEdit plugin, so /rp create stops at the WorldEdit step. One mock/load per class.
 class RpRegionCommandTest {
 
     private static final String SWITCHER = "architect.resourcePackSwitcher";
@@ -45,6 +55,22 @@ class RpRegionCommandTest {
     private static ServerMock server;
     private static ArchitectPlugin plugin;
     private static final List<String> tellraw = new ArrayList<>();
+
+    private final List<String> log = new CopyOnWriteArrayList<>();
+    private final Handler handler = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            log.add(record.getMessage());
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
 
     @BeforeAll
     static void setUp() {
@@ -68,8 +94,14 @@ class RpRegionCommandTest {
     }
 
     @BeforeEach
-    void startWithoutRegions() {
+    void listenToTheLog() {
         List.copyOf(RpManager.getRegions().keySet()).forEach(RpManager::removeRegion);
+        plugin.getLogger().addHandler(handler);
+    }
+
+    @AfterEach
+    void leaveTheLog() {
+        plugin.getLogger().removeHandler(handler);
     }
 
     // ---- who may do what
@@ -181,7 +213,99 @@ class RpRegionCommandTest {
         assertTrue(sent.stream().anyMatch(json -> json.contains("\"/" + command + " 2\"")), "sent " + sent);
     }
 
+    // ---- the log
+
+    @Test
+    void anEditIsLoggedWithTheOldAndTheNewValue() {
+        RpRegion region = region("Edoras", cuboid());
+        PlayerMock editor = player(REGIONS);
+
+        edit(editor, region, "weight 3");
+        edit(editor, region, "weight 5");
+        edit(editor, region, "rp Human");
+        edit(editor, region, "name Meduseld");
+
+        String who = editor.getName() + " changed RP region ";
+        assertEquals(List.of(
+                who + "Edoras: weight 0 -> 3",
+                who + "Edoras: weight 3 -> 5",
+                who + "Edoras: rp none -> Human",
+                who + "Edoras: name Edoras -> Meduseld"), regionLog());
+    }
+
+    @Test
+    void aBorderEditIsLoggedWithTheWholeOldBorder() {
+        RpRegion region = region("Edoras", polygon());
+        PlayerMock editor = player(REGIONS);
+
+        edit(editor, region, "setminy -20");
+        edit(editor, region, "setpoint 1 15 5");
+        edit(editor, region, "addpoint 1 7 -3");
+        edit(editor, region, "removepoint 0");
+
+        String who = editor.getName() + " changed RP region Edoras: ";
+        assertEquals(List.of(
+                who + "minY 0 -> -20",
+                who + "points 0,0 10,0 10,10 -> 0,0 15,5 10,10",
+                who + "points 0,0 15,5 10,10 -> 0,0 7,-3 15,5 10,10",
+                who + "points 0,0 7,-3 15,5 10,10 -> 7,-3 15,5 10,10"), regionLog());
+    }
+
+    @Test
+    void whatChangesNothingIsNotLogged() {
+        RpRegion region = region("Edoras", polygon());
+        PlayerMock editor = player(REGIONS);
+
+        for (String input : List.of("info", "weight", "weight x", "rp nosuchpack", "name a/b", "setpoint 9 1 1", "nonsense",
+                "quit")) {
+            edit(editor, region, input);
+        }
+
+        assertEquals(List.of(), regionLog());
+    }
+
+    @Test
+    void aDeletedRegionIsLoggedWholly() {
+        RpRegion region = region("Edoras", polygon());
+        region.setWeight(4);
+        region.setRp("Human");
+        PlayerMock staff = player(DELETE);
+
+        answersTo(staff, "rp remove Edoras");
+
+        assertEquals(List.of(staff.getName() + " removed RP region Edoras: rp Human; weight 4; maxY 100; minY 0; "
+                + "points 0,0 10,0 10,10; type Polygonal2DRegion; world " + WORLD), regionLog());
+    }
+
+    @Test
+    void aNewRegionIsLoggedWholly() {
+        PlayerMock editor = player(REGIONS);
+
+        RpRegionLog.created(editor, new RpRegion("Edoras", cuboid()));
+
+        assertEquals(List.of(editor.getName() + " created RP region Edoras: rp none; weight 0; maximumPoint 5,6,7; "
+                + "minimumPoint 0,1,2; type CuboidRegion; world " + WORLD), regionLog());
+    }
+
+    // WorldEdit has no name for a world that was unloaded. Such a region can still be looked at and deleted.
+    @Test
+    void aRegionInAnUnloadedWorldCanStillBeDeleted() {
+        RpRegion region = new RpRegion("Gone", new Polygonal2DRegion(world(null), points(), 0, 100));
+        RpManager.addRegion(region);
+        PlayerMock staff = player(DELETE);
+
+        assertNotNull(edit(staff, region, "info"), "the editor still answers");
+        answersTo(staff, "rp remove Gone");
+
+        assertNull(RpManager.getRegion("Gone"), "the region is gone");
+        assertEquals(List.of(staff.getName() + " removed RP region Gone: rp none; weight 0"), regionLog());
+    }
+
     // ---- helpers
+
+    private List<String> regionLog() {
+        return log.stream().filter(line -> line.contains("RP region")).toList();
+    }
 
     // Saves and adds a region, as /rp create does.
     private static RpRegion region(String name, Region border) {
@@ -214,8 +338,24 @@ class RpRegionCommandTest {
         return new CuboidRegion(world(WORLD), BlockVector3.at(0, 1, 2), BlockVector3.at(5, 6, 7));
     }
 
+    private static Region polygon() {
+        return new Polygonal2DRegion(world(WORLD), points(), 0, 100);
+    }
+
+    private static List<BlockVector2> points() {
+        return List.of(BlockVector2.at(0, 0), BlockVector2.at(10, 0), BlockVector2.at(10, 10));
+    }
+
     private static File file(String region) {
         return new File(plugin.getDataFolder(), "regions/" + region + ".reg");
+    }
+
+    // Types input in the region editor; returns the editor's answer, or null where the editor closes.
+    private static String edit(PlayerMock editor, RpRegion region, String input) {
+        ConversationContext context = new ConversationContext(plugin, editor,
+                new HashMap<>(Map.of("region", region, "player", editor)));
+        var next = new RegionEditPrompt().acceptInput(context, input);
+        return next == null ? null : next.getPromptText(context);
     }
 
     // A player who is not op, with this permission and what plugin.yml includes in it.

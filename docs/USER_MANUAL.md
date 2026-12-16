@@ -1780,6 +1780,9 @@ a world where `/rp` is switched on, and the server needs WorldEdit.
 
 - Regions switch every player who has automatic switching on, in every world, whatever their permissions. Leaving all
   regions keeps the pack you have.
+- A change can't be undone, but Architect's log has a line for every region that is made, changed or deleted: who did
+  it, and the old and new values. `Steve changed RP region Edoras: weight 3 -> 5` is one. To put a region back, type the
+  old values in the editor, or put them in `regions/<name>.reg` and run `/architect reload`.
 - A new region has weight 0 and no pack, so it does nothing until you set `rp`. Give overlapping regions different
   weights: when weights are equal, it is not defined which region wins.
 - A polygon made with `/rp create` starts at Y 0, so it misses anything below that: use `setminy` for deep builds.
