@@ -285,7 +285,7 @@ public class RpCommand extends AbstractArchitectCommand {
             return true;
         }
         if(args.length>0 && (args[0].equalsIgnoreCase("list"))
-                && PluginData.hasPermission(cs,Permission.RESOURCE_PACK_ADMIN)) {
+                && PluginData.hasPermission(cs,Permission.RESOURCE_PACK_REGIONS)) {
             int pageIndex = 0;
             String selection = "";
             if(args.length>1 && (!NumericUtil.isInt(args[1]))) {
@@ -314,7 +314,12 @@ public class RpCommand extends AbstractArchitectCommand {
         if(args.length>0 && (args[0].equalsIgnoreCase("edit")
                              || args[0].equalsIgnoreCase("create")
                              || args[0].equalsIgnoreCase("remove"))
-                         && PluginData.hasPermission(cs, Permission.RESOURCE_PACK_ADMIN)) {
+                         && PluginData.hasPermission(cs, Permission.RESOURCE_PACK_REGIONS)) {
+            if(args[0].equalsIgnoreCase("remove")
+                    && !PluginData.hasPermission(cs, Permission.RESOURCE_PACK_REGIONS_DELETE)) {
+                PluginData.getMessageUtil().sendNoPermissionError(cs);
+                return true;
+            }
             if(args.length<2) {
                 PluginData.getMessageUtil().sendNotEnoughArgumentsError(cs);
                 return true;
@@ -552,9 +557,9 @@ public class RpCommand extends AbstractArchitectCommand {
                                        {"/rp reset","",": Switches automatic RP switching on and loads the RP of your region."},
                                        {"/rp client ","<type>",": Sets your client type, such as vanilla, sodium or lite."},
                                        {"/rp variant ","<name>",": Sets your variant, such as light or footprints."},
-                                       {"/rp list ","[filter]",": Lists the RP regions (admins)."},
-                                       {"/rp create ","<region>",": Makes an RP region from your WE selection (admins)."},
-                                       {"/rp edit ","<region>",": Opens the editor of an RP region (admins)."},
+                                       {"/rp list ","[filter]",": Lists the RP regions (region editors)."},
+                                       {"/rp create ","<region>",": Makes an RP region from your WE selection (region editors)."},
+                                       {"/rp edit ","<region>",": Opens the editor of an RP region (region editors)."},
                                        {"/rp remove ","<region>",": Deletes an RP region (admins)."},
                                        {"/rp server ","<pack> <tag> <mcVersion>",": Puts a release live for a Minecraft version (admins)."},
                                        {"/rp server remove ","<pack> <mcVersion>",": Removes a Minecraft version's slots (admins)."},

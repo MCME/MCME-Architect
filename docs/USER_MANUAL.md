@@ -1771,8 +1771,10 @@ In the editor, type these words in chat, without a `/`. What you type there does
 Every change is saved at once and redrawn on the web map (see [Map layers](#map-layers)). The point and height commands
 work on polygonal regions only. The editor closes by itself after 2 minutes without input.
 
-**Permission:** `architect.resourcePackAdmin` (Head Designer bundle; it includes `architect.resourcePackSwitcher`), in
-a world where `/rp` is switched on. The server needs WorldEdit.
+**Permission:** `architect.resourcePackRegions` for `list`, `create` and `edit`, and
+`architect.resourcePackRegions.delete` for `remove`, which includes the first one. The Head Designer bundle has both,
+through `architect.resourcePackAdmin`. To let others edit regions, give them the first one by hand. The commands work in
+a world where `/rp` is switched on, and the server needs WorldEdit.
 
 **Good to know**
 
@@ -3501,7 +3503,8 @@ for example `/mcme-architect:undo`, which helps when another plugin has a comman
 | `/viewdistance` (`/viewdist`) | `/viewdistance <n>\|default` | Sets the view distance Architect tells your client (at most 500), or goes back to the world's. | `architect.viewdistance` | [Seeing and moving](#seeing-and-moving) |
 | `/parrot` | `/parrot` | Removes the parrots from your shoulders. | none | [Seeing and moving](#seeing-and-moving) |
 | `/rp` | `/rp <pack> [-force]`, `/rp check`, `/rp auto [off]`, `/rp reset`, `/rp client <type>`, `/rp variant <name>`, `/rp help [page]` | Switches your resource pack and your pack settings; `check` names the pack for your spot. | `architect.resourcePackSwitcher` (`check` needs none) | [Resource packs](#resource-packs) |
-| `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]`, `/rp list [filter]`, `/rp create\|edit\|remove <region>` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table, manages RP regions. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
+| `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
+| `/rp` (regions) | `/rp list [filter]`, `/rp create\|edit\|remove <region>` | Lists, makes, edits and deletes RP regions. | `architect.resourcePackRegions`; `remove` needs `architect.resourcePackRegions.delete` | [Resource pack regions](#resource-pack-regions) |
 | `/biometune` | `/biometune [edit] [biome\|here]`, `info`, `set`, `unset`, `copy`, `undo`, `revert`, `status`, `preview`, `spares`, `claim`, `label` | Live biome tuning: the editor and its commands. | `architect.biomeTune` | [Biome tuning](#biome-tuning) |
 | `/biometune` (save, publish, admin) | `/biometune save <biome>`; `/biometune publish [world\|server]`, `/biometune preview <player>`; `/biometune spares add <count>`, `selftest [biome]`, `debug …` | Writes a biome to its datapack file; refreshes other players; admin tools. | `architect.biomeTune.save` for `save`; `architect.biomeTune.publish` for `publish` and `preview <player>`; `architect.biomeTune.admin` for the rest | [Biome tuning](#biome-tuning) |
 | `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`; `selection`, `brush` and `area` need only their own node (`architect.slabSmooth.selection`, `.brush`, `.area`), and `set blocks all` also needs `.allBlocks` | [Terrain smoothing](#terrain-smoothing) |
@@ -3631,7 +3634,9 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.randomiser.user` | op | designer | `/random`, except `allow` and `deny`. |
 | `architect.ranks.adventurer`, `architect.ranks.artist`, `architect.ranks.designer`, `architect.ranks.headDesigner` | op | — | The rank bundles; see [Rank bundles](#rank-bundles). |
 | `architect.reload` | op | head designer | `/architect reload`, `version`, `reloaddata`, `eLog` and `placeAllBlockStates`, and everything `architect.info` allows. |
-| `architect.resourcePackAdmin` | op | head designer | `/rp server`, `calcsha`, `release` and `dropdb`, and the region commands `list`, `create`, `edit` and `remove`. Includes `architect.resourcePackSwitcher`. |
+| `architect.resourcePackAdmin` | op | head designer | `/rp server`, `calcsha`, `release` and `dropdb`. Includes `architect.resourcePackSwitcher`, `architect.resourcePackRegions` and `architect.resourcePackRegions.delete`. |
+| `architect.resourcePackRegions` | op | head designer | `/rp list`, `create` and `edit`: listing, making and editing RP regions. Includes `architect.resourcePackSwitcher`. |
+| `architect.resourcePackRegions.delete` | op | head designer | `/rp remove`: deleting RP regions. Includes `architect.resourcePackRegions`. |
 | `architect.resourcePackSwitcher` | op | adventurer | `/rp <pack>`, `auto`, `reset`, `client`, `variant` and `help`. |
 | `architect.signEditor` | op | adventurer | `/sign`, and selecting a sign by left-clicking it with a stick (with build permission). |
 | `architect.slabSmooth` | op | — | `/sls`: `help`, `set`, `options`, `reset`, `pack` and `packs`. Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`, but not the nodes below. |
