@@ -1,5 +1,6 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.slabSmooth.core.Options;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -125,7 +126,7 @@ public final class SlabSmooth {
         parts = parts(owner, given);
         jobs = new SmoothJobs(owner.getLogger(), () -> parts.packs(), () -> parts.settings(), given.areas(),
                 given.worldEdit(), mainThread, worker, System::nanoTime, Bukkit::getPlayer, Bukkit::getWorld,
-                SlabSmooth::fail);
+                SlabSmooth::fail, SlabSmooth::logLocation);
         problems = List.of();
         owner.getLogger().info(describe(parts));
         prewarmSoon(owner);
@@ -230,6 +231,15 @@ public final class SlabSmooth {
     }
 
     /**
+     * Where Architect's log, with the details of a failure, can be read: the phrase for a reply. "The server log" while
+     * there is no plugin. Any thread: a brush click runs on FAWE's.
+     */
+    static String logLocation() {
+        JavaPlugin owner = plugin;
+        return owner == null ? "the server log" : LogFileManager.location(owner);
+    }
+
+    /**
      * Whether WorldEdit or FastAsyncWorldEdit is running. Asked each time it matters, not at start: Architect starts
      * before either.
      */
@@ -272,7 +282,8 @@ public final class SlabSmooth {
         PlayerOptions options = new PlayerOptions(defaults);
         ModuleSwitch module = new ModuleSwitch(mainThread);
         return new Parts(settings, defaults, packs, options, module,
-                new SmoothBrush.Context(packs, options, module, settings.maxBrushRadius(), SlabSmooth::fail));
+                new SmoothBrush.Context(packs, options, module, settings.maxBrushRadius(), SlabSmooth::fail,
+                        SlabSmooth::logLocation));
     }
 
     private static String describe(Parts current) {

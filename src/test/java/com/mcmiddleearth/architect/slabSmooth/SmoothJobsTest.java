@@ -92,7 +92,7 @@ class SmoothJobsTest {
     private static final long MS = 1_000_000L, SECOND = 1_000_000_000L;
     /** Where the hillside's lowest corner is. */
     private static final int OX = 100, OY = 60, OZ = -40;
-    private static final String FAILED = "Something went wrong; the server log has the details.";
+    private static final String FAILED = SmoothJobs.failed("the test log");
     private static final String BUDGET = "This area is too much work to smooth, so nothing was changed. Try a smaller selection.";
     private static final String SECOND_JOB = "Another smoothing is running; try again in a moment.";
 
@@ -206,7 +206,7 @@ class SmoothJobsTest {
                 error -> {
                     onTheMainThread("reporting a broken WorldEdit");
                     broken.add(error);
-                });
+                }, () -> "the test log");
     }
 
     private PlayerMock newPlayer(World in) {

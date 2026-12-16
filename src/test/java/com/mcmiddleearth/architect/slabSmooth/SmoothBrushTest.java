@@ -134,7 +134,7 @@ class SmoothBrushTest {
         module = new ModuleSwitch(Runnable::run);
         maxRadius = 12;
         reported = new ArrayList<>();
-        context = new SmoothBrush.Context(tables, options, module, maxRadius, reported::add);
+        context = new SmoothBrush.Context(tables, options, module, maxRadius, reported::add, () -> "the test log");
         player = server.addPlayer();
         online = new HashMap<>();
         online.put(player.getUniqueId(), player);
@@ -263,7 +263,8 @@ class SmoothBrushTest {
     /** A module switch whose main-thread reads wait in a queue, as they wait for the next tick on a server. */
     private Queue<Runnable> readsWaitForTheMainThread() {
         Queue<Runnable> mainQueue = new ConcurrentLinkedQueue<>();
-        context = new SmoothBrush.Context(tables, options, new ModuleSwitch(mainQueue::add), maxRadius, reported::add);
+        context = new SmoothBrush.Context(tables, options, new ModuleSwitch(mainQueue::add), maxRadius, reported::add,
+                () -> "the test log");
         return mainQueue;
     }
 
@@ -378,7 +379,8 @@ class SmoothBrushTest {
         Options changed = new Options();
         changed.band = 4;
         Tables reloaded = new Tables();
-        current.set(new SmoothBrush.Context(reloaded, new PlayerOptions(changed), module, 30, reported::add));
+        current.set(new SmoothBrush.Context(reloaded, new PlayerOptions(changed), module, 30, reported::add,
+                () -> "the test log"));
 
         SmoothBrush.Click click = bound.plan(on, 0, 64, 0, 40);
         assertEquals(30, click.radius(), 0.0, "the new limit");
@@ -403,7 +405,7 @@ class SmoothBrushTest {
 
         assertNull(brush.planReportingBreakage(on, 0, 64, 0, 5), "it is caught, so it never reaches WorldEdit's queue");
         assertEquals(List.of(error), reported);
-        assertEquals("SlabSmooth has stopped working: ask an admin to check the server log.", text(player.nextActionBar()));
+        assertEquals("SlabSmooth has stopped working: ask an admin to check the test log.", text(player.nextActionBar()));
     }
 
     @ParameterizedTest

@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.Permission;
 import com.mcmiddleearth.architect.PluginData;
@@ -571,7 +572,7 @@ class SlabSmoothCommandTest {
         };
         plugin.getLogger().addHandler(handler);
         try {
-            assertEquals(List.of("error: Something went wrong; the server log has the details."), answer(builder, "sls selection"));
+            assertEquals(List.of("error: " + SmoothJobs.failed(LogFileManager.location(plugin))), answer(builder, "sls selection"));
         } finally {
             plugin.getLogger().removeHandler(handler);
         }

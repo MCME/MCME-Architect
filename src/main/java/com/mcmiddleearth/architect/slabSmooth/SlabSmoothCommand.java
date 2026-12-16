@@ -82,7 +82,7 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
         } catch (InvalidToolBindException e) {
             error(cs, "The brush can't be bound to that item: " + e.getMessage());
         } catch (LinkageError e) { // WorldEdit or the server isn't what this was built for: SlabSmooth switches off
-            error(cs, SmoothJobs.FAILED);
+            error(cs, SmoothJobs.failed(SlabSmooth.logLocation()));
             SlabSmooth.fail(e);
         } catch (RuntimeException e) { // unexpected, such as an IllegalArgumentException from WorldEdit or Bukkit
             failed(cs, label, args, e);
@@ -92,7 +92,7 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
 
     /** Something unexpected: the player is told it went wrong, and the log gets it with its stack trace. */
     private static void failed(CommandSender cs, String label, String[] args, RuntimeException e) {
-        error(cs, SmoothJobs.FAILED);
+        error(cs, SmoothJobs.failed(SlabSmooth.logLocation()));
         Log.warn(cs.getName() + ": /" + label + " " + String.join(" ", args) + " failed", e);
     }
 

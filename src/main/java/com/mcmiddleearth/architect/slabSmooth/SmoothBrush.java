@@ -40,7 +40,7 @@ final class SmoothBrush implements Brush {
 
     /** What a click needs. A null Context means the feature is off. */
     record Context(TableSource tables, PlayerOptions options, ModuleSwitch module, int maxRadius,
-                   Consumer<LinkageError> broken) {
+                   Consumer<LinkageError> broken, Supplier<String> logLocation) {
     }
 
     /** What one click will smooth with. {@code tableAll} is {@code table} unless the player may be hinted about blocks all. */
@@ -150,7 +150,8 @@ final class SmoothBrush implements Brush {
         if (current != null) {
             current.broken().accept(e);
         }
-        tell(online.apply(owner), Component.text("SlabSmooth has stopped working: ask an admin to check the server log.",
+        String where = current == null ? "the server log" : current.logLocation().get(); // asked now: a reload can switch the log
+        tell(online.apply(owner), Component.text("SlabSmooth has stopped working: ask an admin to check " + where + ".",
                 NamedTextColor.RED));
     }
 

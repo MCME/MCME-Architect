@@ -61,10 +61,13 @@ final class SmoothJobs {
     /** A job over this many columns says that it has started, and is logged with its time. */
     private static final long BIG = 4096;
 
-    /** What a player is told when something unexpected failed; the command says the same. */
-    static final String FAILED = "Something went wrong; the server log has the details.";
     private static final String TOO_MUCH_WORK = "This area is too much work to smooth, so nothing was changed. Try a smaller selection.";
     private static final String WORLD_GONE = "That world is gone, so nothing was changed.";
+
+    /** What a player is told when something unexpected failed; the command says the same. */
+    static String failed(String logLocation) {
+        return "Something went wrong; the details are in " + logLocation + ".";
+    }
 
     private final Logger log;
     private final Supplier<TableSource> tables;
@@ -76,6 +79,7 @@ final class SmoothJobs {
     private final Function<UUID, Player> online;
     private final Function<UUID, World> worlds;
     private final Consumer<LinkageError> broken;
+    private final Supplier<String> logLocation;
     /** Held by the one job the server runs. */
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile boolean closed;
@@ -93,10 +97,13 @@ final class SmoothJobs {
      * @param online     the player with this id, or null if they aren't on this server; main thread
      * @param worlds     the world with this id, or null if it isn't loaded; main thread
      * @param broken     told of a LinkageError (WorldEdit or the server not being what this was built for); main thread
+     * @param logLocation where the log with the details of a failure is, as a phrase for a reply; asked each time a
+     *                   failure is told, since the log can be switched at a reload
      */
     SmoothJobs(Logger log, Supplier<TableSource> tables, Supplier<SlabSmoothSettings> settings, AreaSource areas,
                SmoothWorldEdit worldEdit, Executor mainThread, Executor worker, LongSupplier nanoClock,
-               Function<UUID, Player> online, Function<UUID, World> worlds, Consumer<LinkageError> broken) {
+               Function<UUID, Player> online, Function<UUID, World> worlds, Consumer<LinkageError> broken,
+               Supplier<String> logLocation) {
         this.log = log;
         this.tables = tables;
         this.settings = settings;
@@ -108,6 +115,7 @@ final class SmoothJobs {
         this.online = online;
         this.worlds = worlds;
         this.broken = broken;
+        this.logLocation = logLocation;
     }
 
     /**
@@ -430,7 +438,7 @@ final class SmoothJobs {
                 if (cause instanceof LinkageError linkage) {
                     broken.accept(linkage);
                 }
-                tellError(FAILED);
+                tellError(failed(logLocation.get()));
             });
         }
 

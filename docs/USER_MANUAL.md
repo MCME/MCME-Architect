@@ -3773,10 +3773,12 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
 - **`Nothing to change here`, `Nothing to change: … could change, none needed to.`** Cause: the terrain is already as
   smooth as the settings allow, or its blocks have no pieces in this pack. With `blocks all` allowed, the reply adds
   `<block> isn't terrain in this pack; /sls set blocks all smooths it too.` when that is the reason.
-- **`Something went wrong; the server log has the details.`** Cause: an error that smoothing did not expect. Fix: read
-  Architect's log and report it.
-- **`SlabSmooth has stopped working: ask an admin to check the server log.`** (in the action bar after a brush click).
-  Cause: as `SlabSmooth is unavailable`.
+- **`Something went wrong; the details are in Architect's log, plugins/MCME-Architect/logs/architect_*.log.`** Cause: an
+  error that smoothing did not expect. Fix: read that log and report it. With `logging.file.enabled: false` the reply ends
+  `the details are in the server log.` and the details are there.
+- **`SlabSmooth has stopped working: ask an admin to check Architect's log, plugins/MCME-Architect/logs/architect_*.log.`**
+  (in the action bar after a brush click; `the server log` where Architect has no log file). Cause: as
+  `SlabSmooth is unavailable`.
 - **A cut top sits on a block with its own top colour at the bottom edge of a selection.** Not an error: nothing
   outside the selection changes, so the block below the edge keeps its colour.
 - **A building made of stone changed shape.** Cause: it is made of a terrain block, and smoothing treats a terrain

@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.PluginData;
 import com.mcmiddleearth.architect.slabSmooth.core.Options;
@@ -61,7 +62,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 class SlabSmoothWiringTest {
 
     private static final String JOB_WORKER = "Architect SlabSmooth", PACKS_WORKER = "Architect SlabSmooth packs";
-    private static final String FAILED = "Something went wrong; the server log has the details.";
 
     @TempDir
     static Path dir;
@@ -288,7 +288,7 @@ class SlabSmoothWiringTest {
             logged.clear();
 
             builder.performCommand("sls selection");
-            assertEquals(List.of("error: " + FAILED), told(builder));
+            assertEquals(List.of("error: " + SmoothJobs.failed(LogFileManager.location(plugin))), told(builder));
             builder.performCommand("sls packs");
             List<String> next = told(builder);
             assertEquals(1, next.size(), next.toString());
@@ -302,6 +302,30 @@ class SlabSmoothWiringTest {
             assertNull(SlabSmooth.brushContext(), "brushes bound before do nothing");
             SlabSmooth.reload();
             assertFalse(SlabSmooth.isAvailable(), "a reload doesn't switch it on again: the cause is still there");
+        } finally {
+            server.getPluginManager().disablePlugin(worldEditPlugin);
+        }
+    }
+
+    @Test
+    void aFailureNamesTheServerLogWhenArchitectHasNoLogFile() {
+        Plugin worldEditPlugin = server.getPluginManager().getPlugin("WorldEdit"); // an earlier test may have made it
+        if (worldEditPlugin == null) {
+            worldEditPlugin = MockBukkit.createMockPlugin("WorldEdit");
+        }
+        server.getPluginManager().enablePlugin(worldEditPlugin);
+        try {
+            useFakes();
+            PluginData.setModuleEnabled(world, Modules.SLAB_SMOOTH, true);
+            worldEdit.failures.put("selection", new IllegalStateException("test: a failure"));
+            PlayerMock builder = op();
+            LogFileManager.uninstall(plugin); // the state logging.file.enabled: false leaves
+            try {
+                builder.performCommand("sls selection");
+                assertEquals(List.of("error: Something went wrong; the details are in the server log."), told(builder));
+            } finally {
+                LogFileManager.install(plugin);
+            }
         } finally {
             server.getPluginManager().disablePlugin(worldEditPlugin);
         }
