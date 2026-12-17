@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.IntUnaryOperator;
 
 import static com.mcmiddleearth.architect.slabSmooth.core.Table.AIR;
 import static com.mcmiddleearth.architect.slabSmooth.core.Table.DECOR;
@@ -62,6 +63,7 @@ public final class Smoother {
     public record Result(int[] blocks, List<String> palette, Report report) {
     }
 
+    /** @param plantsRemoved the plant blocks that went, so a vine of five blocks counts as five */
     public record Report(int columns, int freeColumns, int changedColumns, Map<String, Integer> pieces,
                          int plantsRemoved, double energyBefore, double energyAfter, int sweeps) {
         public int piecesPlaced() {
@@ -98,6 +100,8 @@ public final class Smoother {
         final Table table;
         final int height, length, width, cols;
         final Table.Kind[] kinds;
+        private final int[] vineSides; // per palette entry: the sides a vine is on (Vines.sides)
+        private final int[] blocks;
         final byte[] cat;
         final short[] mat;
         final int[] s;         // y of the surface cell, -1 = no ground
@@ -106,6 +110,7 @@ public final class Smoother {
         final int[] cur;       // quadrant tops in half blocks, cols x 4
         final boolean[] plantAbove;
         final boolean[] builtBelow; // something built under the surface, so no shape may empty a quadrant
+        final boolean[] underPlant; // air over the surface with a plant above it, so no piece may go into that air
 
         Terrain(int[] blocks, int height, int length, int width, List<String> palette, Table table, Options opts,
                 boolean[] editable) {
@@ -118,9 +123,12 @@ public final class Smoother {
             if (blocks.length != n) {
                 throw new IllegalArgumentException("blocks has " + blocks.length + " entries, expected " + n);
             }
+            this.blocks = blocks;
             kinds = new Table.Kind[palette.size()];
+            vineSides = new int[kinds.length];
             for (int i = 0; i < kinds.length; i++) {
                 kinds[i] = table.kind(palette.get(i));
+                vineSides[i] = Vines.sides(palette.get(i));
             }
             cat = new byte[n];
             mat = new short[n];
@@ -139,6 +147,7 @@ public final class Smoother {
             cur = new int[cols * 4];
             plantAbove = new boolean[cols];
             builtBelow = new boolean[cols];
+            underPlant = new boolean[cols];
             for (int c = 0; c < cols; c++) {
                 int top = -1;
                 for (int y = height - 1; y >= 0; y--) {
@@ -174,9 +183,14 @@ public final class Smoother {
                     }
                 }
                 plantAbove[c] = status[c] != NONE && sClip + 1 < height && cat[(sClip + 1) * cols + c] == DECOR;
-                // A shape that empties a quadrant empties it down to the bottom, where a lantern hangs from the block.
-                // Below the area nothing counts as built.
-                builtBelow[c] = status[c] != NONE && sClip > 0 && cat[(sClip - 1) * cols + c] == OTHER;
+                // A shape that empties a quadrant empties it down to the bottom, where a lantern or a loose plant hangs
+                // from the block. Below the area nothing counts as built.
+                builtBelow[c] = status[c] != NONE && sClip > 0
+                        && (cat[(sClip - 1) * cols + c] == OTHER || loosePlant((sClip - 1) * cols + c));
+                // Nothing goes into the air under a hanging plant: with a piece under it, the plant would count as
+                // standing, and the next smoothing could cut the block it hangs from.
+                underPlant[c] = status[c] != NONE && sClip + 2 < height && cat[(sClip + 1) * cols + c] == AIR
+                        && cat[(sClip + 2) * cols + c] == DECOR;
                 if ("keep".equals(opts.plants) && plantAbove[c] && status[c] == FREE) {
                     status[c] = FIXED;
                 }
@@ -187,11 +201,52 @@ public final class Smoother {
                 if (editable != null && !editable[c] && status[c] == FREE) {
                     status[c] = FIXED;
                 }
+                if (status[c] == FREE && looseBeside(s[c], z, x)) {
+                    status[c] = FIXED; // a loose plant on the block's side holds on to it
+                }
             }
         }
 
         int block(int y, int c) {
             return y * cols + c;
+        }
+
+        /**
+         * Whether block i is a loose plant: a plant that stands on nothing. A vine always is, also where it reaches the
+         * ground. Any other plant is when, going down from it through plants, the first other block is air. Nothing is
+         * read below a selection, so such a plant on the lowest layer is mostly grass: plants that reach the bottom of
+         * the area are loose only when their column, above and below block i, is 3 or more blocks high.
+         */
+        boolean loosePlant(int i) {
+            if (cat[i] != DECOR) {
+                return false;
+            }
+            if (vineSides[blocks[i]] != Vines.NO_VINE) {
+                return true;
+            }
+            for (int j = i - cols; j >= 0; j -= cols) {
+                if (cat[j] != DECOR) {
+                    return cat[j] == AIR;
+                }
+            }
+            int high = 0;
+            for (int j = i % cols; j < cat.length && cat[j] == DECOR && high < 3; j += cols) {
+                high++;
+            }
+            return high >= 3;
+        }
+
+        /** Whether a loose plant is on the east, west, south or north side of the block at height y in column (z, x). */
+        private boolean looseBeside(int y, int z, int x) {
+            int i = block(y, z * width + x);
+            return x > 0 && loosePlantOn(i - 1, Vines.EAST) || x + 1 < width && loosePlantOn(i + 1, Vines.WEST)
+                    || z > 0 && loosePlantOn(i - width, Vines.SOUTH)
+                    || z + 1 < length && loosePlantOn(i + width, Vines.NORTH);
+        }
+
+        /** Whether block i is a loose plant that is on the block to its given side; any but a vine is on every side. */
+        private boolean loosePlantOn(int i, int side) {
+            return loosePlant(i) && Vines.on(vineSides[blocks[i]], side);
         }
     }
 
@@ -209,25 +264,22 @@ public final class Smoother {
      *  terrain. */
     static boolean[] supported(boolean[] ground, int height, int cols, int minThickness) {
         boolean[] out = new boolean[ground.length];
-        int[] below = new int[ground.length];
-        int[] above = new int[ground.length];
-        for (int y = 0; y < height; y++) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                below[i] = ground[i] ? (y > 0 ? below[i - cols] : 0) + 1 : 0;
-            }
-        }
-        for (int y = height - 1; y >= 0; y--) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                above[i] = ground[i] ? (y + 1 < height ? above[i + cols] : 0) + 1 : 0;
-            }
-        }
-        for (int y = 0; y < height; y++) {
-            for (int c = 0; c < cols; c++) {
-                int i = y * cols + c;
-                int run = below[i] + above[i] - 1;
-                out[i] = ground[i] && (run >= minThickness || below[i] == y + 1);
+        for (int c = 0; c < cols; c++) {
+            int y = 0;
+            while (y < height) {
+                if (!ground[y * cols + c]) {
+                    y++;
+                    continue;
+                }
+                int start = y;
+                while (y < height && ground[y * cols + c]) {
+                    y++;
+                }
+                if (start == 0 || y - start >= minThickness) {
+                    for (int k = start; k < y; k++) {
+                        out[k * cols + c] = true;
+                    }
+                }
             }
         }
         return out;
@@ -348,9 +400,10 @@ public final class Smoother {
                 }
             }
             can[materials][keep] = true;
-            boolean[] emptiesQuadrant = new boolean[k];
+            boolean[] emptiesQuadrant = new boolean[k], hasUpper = new boolean[k];
             for (int i = 0; i < k; i++) {
                 emptiesQuadrant[i] = configs.get(i).hasZero();
+                hasUpper[i] = !configs.get(i).upper().equals(Shapes.AIR);
             }
 
             double[] target = target(t, opts);
@@ -385,6 +438,9 @@ public final class Smoother {
                     }
                     if (t.builtBelow[c] && emptiesQuadrant[i]) {
                         allowed = false; // the block's bottom stays whole: only its top is smoothed
+                    }
+                    if (t.underPlant[c] && hasUpper[i]) {
+                        allowed = false;
                     }
                     allowed |= current; // the column as it is (also covers pieces from an earlier run)
                     if (current && currentChoice[c] < 0) {
@@ -570,6 +626,17 @@ public final class Smoother {
 
     // ---------------------------------------------------------------------------------------------------------
 
+    /** How many blocks were a plant before and are something else after; category gives a state's category. */
+    static int plantsGone(int[] before, int[] after, IntUnaryOperator category) {
+        int gone = 0;
+        for (int i = 0; i < before.length; i++) {
+            if (after[i] != before[i] && category.applyAsInt(before[i]) == DECOR) {
+                gone++;
+            }
+        }
+        return gone;
+    }
+
     static Result apply(Terrain t, Problem problem, int[] blocks, List<String> inPalette, Table table) {
         int[] out = blocks.clone();
         List<String> palette = new ArrayList<>(inPalette);
@@ -584,7 +651,7 @@ public final class Smoother {
         int air = stateIndex.applyAsInt("minecraft:air");
         int height = t.height;
         Map<String, Integer> placed = new TreeMap<>();
-        int plantsRemoved = 0, changedColumns = 0;
+        int changedColumns = 0;
         for (int c = 0; c < t.cols; c++) {
             int ch = problem.choice[c];
             if (ch < 0 || ch == problem.currentChoice[c]) {
@@ -619,17 +686,13 @@ public final class Smoother {
                 if (upper.equals(Shapes.AIR)) {
                     if (t.plantAbove[c] && !lower.equals(Shapes.FULL)) {
                         out[above] = air;
-                        plantsRemoved++;
                         if (tallPlant) {
                             out[t.block(s + 2, c)] = air; // the top half of a tall plant
                         }
                     }
                 } else {
-                    if (t.plantAbove[c]) {
-                        plantsRemoved++;
-                        if (tallPlant) {
-                            out[t.block(s + 2, c)] = air;
-                        }
+                    if (t.plantAbove[c] && tallPlant) {
+                        out[t.block(s + 2, c)] = air;
                     }
                     out[above] = stateIndex.applyAsInt(material.state(upper));
                     placed.merge(material.name + " " + upper.kind().id(), 1, Integer::sum);
@@ -641,7 +704,8 @@ public final class Smoother {
             columns += t.status[c] != NONE ? 1 : 0;
             freeColumns += problem.free[c] ? 1 : 0;
         }
-        Report report = new Report(columns, freeColumns, changedColumns, placed, plantsRemoved,
+        int plants = plantsGone(blocks, out, state -> t.kinds[state].category());
+        Report report = new Report(columns, freeColumns, changedColumns, placed, plants,
                 Math.round(problem.energyBefore * 10) / 10.0, Math.round(problem.energyAfter * 10) / 10.0, problem.sweeps);
         return new Result(out, palette, report);
     }

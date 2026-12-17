@@ -40,7 +40,7 @@ final class SmoothBrush implements Brush {
 
     /** What a click needs. A null Context means the feature is off. */
     record Context(TableSource tables, PlayerOptions options, ModuleSwitch module, int maxRadius,
-                   Consumer<LinkageError> broken) {
+                   Consumer<LinkageError> broken, Supplier<String> logLocation) {
     }
 
     /** What one click will smooth with. {@code tableAll} is {@code table} unless the player may be hinted about blocks all. */
@@ -150,7 +150,11 @@ final class SmoothBrush implements Brush {
         if (current != null) {
             current.broken().accept(e);
         }
-        tell(online.apply(owner), Component.text("SlabSmooth has stopped working: ask an admin to check the server log.",
+        // Asked only now, the one time it is needed: Architect sets up its log when it starts and keeps it until it
+        // stops. Without a context SlabSmooth is off, and SlabSmooth.logLocation() names Architect's log until
+        // SlabSmooth is disabled. Both are safe on FAWE's threads.
+        String where = current == null ? SlabSmooth.logLocation() : current.logLocation().get();
+        tell(online.apply(owner), Component.text("SlabSmooth has stopped working: ask an admin to check " + where + ".",
                 NamedTextColor.RED));
     }
 

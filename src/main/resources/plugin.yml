@@ -44,7 +44,8 @@ commands:
       description: Switches your resource pack and your pack settings.
       usage: >-
         /rp <pack> [-force] | check | auto [off] | reset | client <type> | variant <name> | help [page];
-        admins also server | calcsha | release | dropdb | list | create | edit | remove
+        region editors also list | create | edit;
+        admins also remove | server | calcsha | release | dropdb
    itemblock:
       description: Item block counts, glow and clean-up, and item block limit regions.
       usage: >-
@@ -277,6 +278,18 @@ permissions:
         default: op
         children:
             architect.resourcePackSwitcher: true
+            architect.resourcePackRegions: true
+            architect.resourcePackRegions.delete: true
+    architect.resourcePackRegions:
+        description: List, make and edit resource pack regions with /rp list, create and edit.
+        default: op
+        children:
+            architect.resourcePackSwitcher: true
+    architect.resourcePackRegions.delete:
+        description: Delete resource pack regions with /rp remove, as well as list, make and edit them.
+        default: op
+        children:
+            architect.resourcePackRegions: true
     architect.place.halfDoor:
         description: Place half doors from a door named Half...
         default: op

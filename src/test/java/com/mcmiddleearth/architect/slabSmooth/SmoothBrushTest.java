@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.Permission;
 import com.mcmiddleearth.architect.PluginData;
@@ -37,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -134,7 +136,7 @@ class SmoothBrushTest {
         module = new ModuleSwitch(Runnable::run);
         maxRadius = 12;
         reported = new ArrayList<>();
-        context = new SmoothBrush.Context(tables, options, module, maxRadius, reported::add);
+        context = new SmoothBrush.Context(tables, options, module, maxRadius, reported::add, () -> "the test log");
         player = server.addPlayer();
         online = new HashMap<>();
         online.put(player.getUniqueId(), player);
@@ -263,7 +265,8 @@ class SmoothBrushTest {
     /** A module switch whose main-thread reads wait in a queue, as they wait for the next tick on a server. */
     private Queue<Runnable> readsWaitForTheMainThread() {
         Queue<Runnable> mainQueue = new ConcurrentLinkedQueue<>();
-        context = new SmoothBrush.Context(tables, options, new ModuleSwitch(mainQueue::add), maxRadius, reported::add);
+        context = new SmoothBrush.Context(tables, options, new ModuleSwitch(mainQueue::add), maxRadius, reported::add,
+                () -> "the test log");
         return mainQueue;
     }
 
@@ -378,7 +381,8 @@ class SmoothBrushTest {
         Options changed = new Options();
         changed.band = 4;
         Tables reloaded = new Tables();
-        current.set(new SmoothBrush.Context(reloaded, new PlayerOptions(changed), module, 30, reported::add));
+        current.set(new SmoothBrush.Context(reloaded, new PlayerOptions(changed), module, 30, reported::add,
+                () -> "the test log"));
 
         SmoothBrush.Click click = bound.plan(on, 0, 64, 0, 40);
         assertEquals(30, click.radius(), 0.0, "the new limit");
@@ -403,7 +407,27 @@ class SmoothBrushTest {
 
         assertNull(brush.planReportingBreakage(on, 0, 64, 0, 5), "it is caught, so it never reaches WorldEdit's queue");
         assertEquals(List.of(error), reported);
-        assertEquals("SlabSmooth has stopped working: ask an admin to check the server log.", text(player.nextActionBar()));
+        assertEquals("SlabSmooth has stopped working: ask an admin to check the test log.", text(player.nextActionBar()));
+    }
+
+    // A click that breaks after SlabSmooth was switched off has no context left to ask, so the reply names the log as
+    // SlabSmooth gives it: Architect's own here, not the server's.
+    @Test
+    void aLinkageErrorAfterTheContextIsGoneNamesArchitectsLog() {
+        NoSuchMethodError error = new NoSuchMethodError("Table.kind3");
+        tables.broken = error;
+        AtomicInteger asked = new AtomicInteger();
+        SmoothBrush bound = new SmoothBrush(player.getUniqueId(), () -> asked.getAndIncrement() == 0 ? context : null,
+                online::get);
+        String architectsLog = LogFileManager.location(plugin);
+        assertTrue(architectsLog.startsWith("Architect's log"), "Architect's own log here: " + architectsLog);
+        assertEquals(architectsLog, SlabSmooth.logLocation());
+
+        assertNull(bound.planReportingBreakage(on, 0, 64, 0, 5));
+        assertEquals(2, asked.get(), "the context was asked again for the failure, and was gone");
+        assertEquals(List.of(), reported, "no context, so nobody to tell");
+        assertEquals("SlabSmooth has stopped working: ask an admin to check " + architectsLog + ".",
+                text(player.nextActionBar()));
     }
 
     @ParameterizedTest

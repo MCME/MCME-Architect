@@ -6,6 +6,7 @@ import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.command.tool.BrushTool;
+import com.sk89q.worldedit.command.tool.DistanceWand;
 import com.sk89q.worldedit.command.tool.InvalidToolBindException;
 import com.sk89q.worldedit.command.tool.NavigationWand;
 import com.sk89q.worldedit.command.tool.SelectionWand;
@@ -19,21 +20,12 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
-import java.util.logging.Logger;
-
 /**
  * SmoothWorldEdit on the WorldEdit or FastAsyncWorldEdit the server runs. Thin on purpose: it only passes calls on, so
  * it is checked on a real server rather than in unit tests. Only what opening an edit does with a refusal, binding the
  * brush, and asking a session which wand it has on an item are tested, on sessions the tests make.
  */
 final class WorldEditSmoothing implements SmoothWorldEdit {
-
-    /** Architect's log, for what a player is told plainly but an admin may want to see. */
-    private final Logger log;
-
-    WorldEditSmoothing(Logger log) {
-        this.log = log;
-    }
 
     @Override
     public Region selection(Player player) throws IncompleteRegionException {
@@ -88,26 +80,25 @@ final class WorldEditSmoothing implements SmoothWorldEdit {
     public void bindBrush(Player player, double radius, Brush brush, String permission) throws InvalidToolBindException {
         var actor = BukkitAdapter.adapt(player);
         bind(session(actor), BukkitAdapter.asItemType(player.getInventory().getItemInMainHand().getType()), radius, brush,
-                permission, log);
+                permission);
     }
 
     /**
      * What bindBrush does once it has the player's session and item; apart, so it can be tested without WorldEdit.
      * <p>
-     * FAWE 2.16.1's getBrushTool(ItemType) passes no player on. It first sets up the session's wands if it hasn't yet,
-     * asking whether that missing player may use the navigation wand, and it asks the same of a selection wand on the
-     * item: a NullPointerException. FAWE marks the wands as set up before it asks, so on any item but a selection
-     * wand, which the command refuses before this, a second try binds the brush. Only that exception, from
-     * getBrushTool, gets a plain answer, and a line at FINE; anything else stays a failure.
+     * It uses getTool and setTool, not getBrushTool: FAWE 2.16.1's getBrushTool passes no player on and can fail on a
+     * session whose wands aren't set up yet. A BrushTool already on the item is kept; the far wand is one too, but it
+     * is a wand, so it gets a brush tool of its own.
      */
-    static void bind(LocalSession session, ItemType item, double radius, Brush brush, String permission, Logger log)
+    static void bind(LocalSession session, ItemType item, double radius, Brush brush, String permission)
             throws InvalidToolBindException {
+        Tool bound = session.getTool(item);
         BrushTool tool;
-        try {
-            tool = session.getBrushTool(item);
-        } catch (NullPointerException e) {
-            log.fine(() -> "WorldEdit's session couldn't bind a brush to " + item + " yet: " + e);
-            throw new Refusal("WorldEdit isn't ready for that item yet; try /sls brush again.");
+        if (bound instanceof BrushTool existing && !(bound instanceof DistanceWand)) {
+            tool = existing;
+        } else {
+            tool = new BrushTool(permission);
+            session.setTool(item, tool);
         }
         tool.setBrush(brush, permission);
         tool.setSize(radius);
@@ -120,19 +111,24 @@ final class WorldEditSmoothing implements SmoothWorldEdit {
 
     /**
      * What boundWand(player, item) does once it has the player's session; apart, so it can be tested without WorldEdit.
-     * getTool(ItemType) only looks in the session's tools, on FAWE too, without a player, so it can't fail as
-     * getBrushTool does.
+     * getTool(ItemType) only looks in the session's tools, on FAWE too, without a player.
      */
     static String boundWand(LocalSession session, ItemType item) {
         return wandOf(session.getTool(item));
     }
 
-    /** The name the brush's refusal gives a wand tool, or null for any other tool and for none. */
+    /**
+     * The name the brush's refusal gives a wand tool, or null for any other tool and for none. The far wand is a
+     * BrushTool too, so it is named here, before anything takes a tool for a brush.
+     */
     static String wandOf(Tool tool) {
         if (tool instanceof SelectionWand) {
             return "WorldEdit wand";
         }
-        return tool instanceof NavigationWand ? "WorldEdit navigation wand" : null;
+        if (tool instanceof NavigationWand) {
+            return "WorldEdit navigation wand";
+        }
+        return tool instanceof DistanceWand ? "WorldEdit far wand" : null;
     }
 
     @Override

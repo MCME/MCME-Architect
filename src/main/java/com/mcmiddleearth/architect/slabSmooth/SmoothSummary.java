@@ -38,7 +38,7 @@ final class SmoothSummary {
         }));
         return "Smoothed " + report.changedColumns() + " of " + report.freeColumns() + " " + unit + ", " + blocks + " blocks"
                 + (parts.isEmpty() ? "" : ": " + String.join(", ", parts))
-                + (report.plantsRemoved() > 0 ? ", " + report.plantsRemoved() + " plants removed" : "");
+                + (report.plantsRemoved() > 0 ? ", " + report.plantsRemoved() + " plant blocks removed" : "");
     }
 
     /**

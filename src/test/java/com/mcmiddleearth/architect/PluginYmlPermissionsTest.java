@@ -9,9 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,6 +93,36 @@ class PluginYmlPermissionsTest {
 
         assertNotNull(permission, "architect.invisibleBlocks is not declared");
         assertEquals(PermissionDefault.OP, permission.getDefault());
+    }
+
+    // Editing RP regions is given by hand: the admin permission includes it, and the Designer bundle doesn't.
+    @Test void theRegionPermissionsComeWithTheAdminPermissionOnly() throws Exception {
+        Map<String, Permission> declared = description().getPermissions().stream()
+                .collect(Collectors.toMap(permission -> permission.getName().toLowerCase(Locale.ROOT),
+                        permission -> permission));
+        Set<String> regions = Set.of("architect.resourcepackregions", "architect.resourcepackregions.delete");
+
+        assertTrue(granted(declared, "architect.resourcePackAdmin").containsAll(regions));
+        assertTrue(granted(declared, "architect.ranks.headDesigner").containsAll(regions));
+        assertTrue(granted(declared, "architect.ranks.designer").stream().noneMatch(regions::contains));
+        assertFalse(granted(declared, "architect.resourcePackRegions").contains("architect.resourcepackregions.delete"));
+        assertFalse(granted(declared, "architect.resourcePackRegions.delete").contains("architect.resourcepackadmin"));
+        for (String region : regions) {
+            assertEquals(PermissionDefault.OP, declared.get(region).getDefault(), region);
+        }
+    }
+
+    // A permission and everything it includes, in lower case.
+    private static Set<String> granted(Map<String, Permission> declared, String name) {
+        Set<String> granted = new HashSet<>();
+        Deque<String> open = new ArrayDeque<>(List.of(name.toLowerCase(Locale.ROOT)));
+        while (!open.isEmpty()) {
+            String next = open.pop();
+            if (granted.add(next) && declared.containsKey(next)) {
+                declared.get(next).getChildren().keySet().forEach(child -> open.add(child.toLowerCase(Locale.ROOT)));
+            }
+        }
+        return granted;
     }
 
     // Bukkit reads a permission's text only from description:. A misspelt key such as descriptions: is ignored
