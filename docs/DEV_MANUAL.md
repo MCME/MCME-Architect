@@ -1,6 +1,6 @@
 # MCME-Architect — Developer Manual
 
-For developers of MCME-Architect 3.4.0. For how to use the plugin, see the [User Manual](USER_MANUAL.md).
+For developers of MCME-Architect 3.4.1. For how to use the plugin, see the [User Manual](USER_MANUAL.md).
 
 ## Contents
 
@@ -184,7 +184,7 @@ The jar lands in `target/`.
 ### The jar name
 
 `<finalName>` is `${project.artifactId}-${project.version}-${build.type}-${git.commit.id.abbrev}`. A local build gives
-`target/MCME-Architect-3.4.0-DEV-<commit>.jar`.
+`target/MCME-Architect-3.4.1-DEV-<commit>.jar`.
 
 - `build.type` is a pom property: `DEV` by default; pass `-Dbuild.type=RELEASE` for a release build (`SNAPSHOT` is
   also allowed).
@@ -231,7 +231,7 @@ Only three build plugins are pinned: `git-commit-id-maven-plugin` 9.0.1, `maven-
 ### The test stack
 
 - JUnit Jupiter 6.1, with `junit-jupiter-params`, and MockBukkit for Paper 26.2. Assertions are JUnit's own.
-- 3.4.0 has 146 test classes and 21 helper classes. Nearly half of the test classes use no MockBukkit at all:
+- 3.4.1 has 150 test classes and 21 helper classes. Nearly half of the test classes use no MockBukkit at all:
   plain unit tests, mostly in `biomeTuning` and `mapLayers`.
 - Surefire runs with `<reuseForks>false</reuseForks>`: **every test class runs in a fresh JVM**, one class after
   another. The reason is the static state described in [Mental model](#mental-model): a second load of the plugin in
@@ -395,8 +395,14 @@ These come from comments and patterns in the test suite:
 6. `RpManager.init()` (protocol versions, RP regions) and `ItemBlockManager.init()` (item-block regions).
 7. `ViewDistanceManager.loadViewDistances()`.
 8. `MapLayers.start(...)`, with the layers that `config.yml` switches on, then `GamemodeSwitcher.updateRunning()`.
-9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. It does nothing in `onEnable`'s first
-   load, because `SlabSmooth.enable` comes after it, and nothing while terrain smoothing is switched off.
+9. `SlabSmooth.reload()`: new settings, packs, player options and module switch. The new packs take over the tables
+   the old ones built (`Packs.adopt`), so a pack that was ready stays ready. It is read again only when something its
+   table is built from changed (its zip or address, its inventory, the settings that shape the table, the versions),
+   and the old table is used until the new one is ready. Each player's changed options and
+   named pack carry over into the new player options; a named pack the new packs do not know is dropped.
+   It does nothing in `onEnable`'s first load, because `SlabSmooth.enable` comes after it, and nothing while terrain
+   smoothing is unavailable (`SlabSmooth.isAvailable()` is false). Whether a world has the module on does not matter
+   here: only the check one tick later leaves the packs alone where no loaded world has it on.
 
 The steps are not isolated from each other. An exception in one stops the rest, and the sender of `/architect reload`
 gets Bukkit's internal-error message.
@@ -554,7 +560,7 @@ keys that are read only once.
 
 | File | Meaning |
 |---|---|
-| `WorldConfig/defaultWorldConfig.yml` | Defaults for every world. Created when missing, with every module `true` and the built-in lists |
+| `WorldConfig/defaultWorldConfig.yml` | Defaults for every world. Created when missing, with every module `true` except `modules.command.slabSmooth`, written as `false`, and the built-in lists |
 | `WorldConfig/<world>.yml` | Overrides for one world. Created holding only an explanatory `WorldConfiguration` key |
 | `WorldConfig/server.yml` | A pseudo-world. Only its `modules.command.fullBrightness` is read, to decide whether `/fbt` is bound at all |
 
@@ -597,7 +603,9 @@ if (!PluginData.isModuleEnabled(player.getWorld(), Modules.COPY_PASTE)) {
 - **Asking about a world writes its file.** `getOrCreateWorldConfig` builds a `WorldConfig` for a world it does not
   know yet, and the constructor saves `<world>.yml` if it is missing. Code that must not create files for unknown
   worlds avoids the call; the map layers do this for unloaded worlds.
-- A key missing from both files counts as on, and is written into `defaultWorldConfig.yml` as `true`.
+- A key missing from both files counts as on, and is written into `defaultWorldConfig.yml` as `true`. The exception is
+  `modules.command.slabSmooth`: terrain smoothing's `ModuleSwitch` asks `WorldConfig.isModuleEnabled` with `false`, so a
+  missing key counts as off and is written as `false`.
 - Each lookup logs `isEnabled? <key>` at Architect's debug level 40.
 - Switches change when someone edits the YAML and runs `/architect reload`. Only `/chunkupdate auto` writes one from the
   game, through `PluginData.setModuleEnabled`.
@@ -826,8 +834,9 @@ in a MySQL table that every server shares.
 - State that async code shares is concurrent (`RpManager`'s maps) or guarded (`synchronized` methods in the database
   connector and in `RpReleaseReport`, which a reader thread feeds).
 
-The Custom biomes layer works on the main thread and three threads of its own. They are daemon threads at the lowest
-priority, and `CustomBiomes.stop` ends each and waits for it, for a few seconds at most:
+The Custom biomes layer works on the main thread and three threads of its own. They are daemon threads that ask for
+the lowest priority (Java ignores that on Linux by default), and `CustomBiomes.stop` ends each and waits for it, for a
+few seconds at most:
 
 | Where | What runs there |
 |---|---|
@@ -969,12 +978,15 @@ blocks.
 - An `RpRegion` has a name, a pack, a weight and a WorldEdit `Region` (cuboid, cylinder, ellipsoid or polygonal). It
   is saved as `regions/<name>.reg`.
 - `RpManager.init` clears the regions and loads each file with a task that starts 200 ticks later and tries again each
-  second, up to ten times, until the region's world exists.
+  second, up to ten times, until the region's world exists. `RpManager.areRegionsLoading` is true until every file has its
+  region or its last try; a command that finds no region then says that the regions are still being loaded.
 - `RPSwitchTask` calls `RpManager.setRpRegion(player)` for every online player each second. For a player with automatic
   switching on, it finds the region with the highest weight at the player's location; when that differs from the last
   one, it sends the region's pack.
 - `/rp create` and `/rp edit` start a chat conversation (`RegionEditConversationFactory`, `RegionEditPrompt`). Every
   change saves the file and marks the RP-region map layer as changed (`RpManager.updateDynmapRegions`).
+- `RpRegionLog` logs who made, changed or deleted a region. `RegionEditPrompt.acceptInput` describes the region before
+  and after each input and logs what differs, so an editor command you add is logged without code of its own.
 
 #### Releases
 
@@ -1039,8 +1051,10 @@ player back through the configuration phase:
    - marked: the bridge switches the player past Paper's guard (vanilla's `switchToConfig()`), and the refresh is
      flagged to replay the login. `/biometune debug refresh <player> bypass` forces this route.
 
-   Paper fires `PlayerQuitEvent` inside either call, and the coordinator removes the quit message. If no quit fires,
-   Paper refused, and chat says that live preview is not available on this server.
+   Paper fires `PlayerQuitEvent` inside either call, and the coordinator removes the quit message. A refresh is
+   refused in two ways: the call returns and no quit fired, so the player is still in the world (on Paper's route,
+   Paper refused, and its warning is in the server log); or the switch past Paper's guard throws before the player
+   left the world. Either way chat says that live preview is not available on this server.
 2. Paper fires `PlayerConnectionReconfigureEvent` on a network thread, so the coordinator hands the rest to the main
    thread. The client waits in the configuration phase until then.
    - A flagged refresh first replays Paper's own login step (`replayLegacyLogin`). It builds the player object that
@@ -1092,8 +1106,8 @@ to the server.
 
 | Part | Classes | What it does |
 |---|---|---|
-| Wiring | `SlabSmooth`, `SlabSmoothSettings`, `ModuleSwitch`, `PlayerOptions` | `SlabSmooth.enable` starts inside a guard, as `BiomeTuning` does; `reload()` runs from `loadData()`; `disable()` from `onDisable`. A failure, or a `LinkageError` from a WorldEdit build this was not made for, switches off only this feature and `/sls` answers that it is unavailable. `SlabSmoothSettings` reads the `slabSmooth` section, and cuts a limit set too high to its cap (`MAX_BRUSH_RADIUS` 32, `MAX_COLUMNS` 1,048,576, `MAX_CELLS` 32,000,000, `MAX_SECONDS` 600); `ModuleSwitch` answers whether a world has the module on; `PlayerOptions` keeps each player's settings and chosen pack. |
-| Command | `SlabSmoothCommand` | Every subcommand, in Architect's order of checks: a known subcommand, its permission, whether smoothing is available, and then, for an edit, WorldEdit and the world's switch. A refusal of the command, the jobs or the packs is a `Refusal`, whose message the player sees as it is. Any other exception, an `IllegalArgumentException` from WorldEdit or Bukkit included, gets `Something went wrong; the server log has the details.` and one log line with its stack trace. |
+| Wiring | `SlabSmooth`, `SlabSmoothSettings`, `ModuleSwitch`, `PlayerOptions` | `SlabSmooth.enable` starts inside a guard, as `BiomeTuning` does; `reload()` runs from `loadData()`; `disable()` from `onDisable`. A failure, or a `LinkageError` from a WorldEdit build this was not made for, switches off only this feature and `/sls` answers that it is unavailable. `SlabSmoothSettings` reads the `slabSmooth` section, and cuts a limit set too high to its cap (`MAX_BRUSH_RADIUS` 32, `MAX_COLUMNS` 1,048,576, `MAX_CELLS` 32,000,000, `MAX_SECONDS` 600); `ModuleSwitch` answers whether a world has the module on; `PlayerOptions` keeps each player's settings and chosen pack, as what the player changed, and carries them over a reload. |
+| Command | `SlabSmoothCommand` | Every subcommand, in Architect's order of checks: a known subcommand, its permission, whether smoothing is available, and then, for an edit, WorldEdit and the world's switch. A refusal of the command, the jobs or the packs is a `Refusal`, whose message the player sees as it is. Any other exception, an `IllegalArgumentException` from WorldEdit or Bukkit included, gets `Something went wrong; the details are in <log>.` (`SmoothJobs.failed`, with `SlabSmooth.logLocation()`: Architect's log, or the server log when Architect has no log file) and one log line with its stack trace. |
 | Jobs | `SmoothJobs`, `WorldArea`, `SmoothSummary`, `PackFootprint` | A selection or an area, as a job in five stages (below). |
 | Brush | `SmoothBrush` | A WorldEdit `Brush`. It asks `SlabSmooth` for its context at every click, so a reload or a disable reaches brushes bound earlier. |
 | Packs | `Packs`, `ArchitectPacks`, `Downloads` | The table of each pack: change checks, downloads, saved tables, reports. |
@@ -1152,6 +1166,34 @@ energy and solver, in six directions, by turning the area so that "up" points th
   cell beside the face it shapes. In 1.3.0 a wall direction looked only at the block beside the wall, so a wall that took a
   grass block on a steep face could cut its top half and leave the plant on it floating, with either option. The
   golden scenes hold no plants, so they still match 1.3.0.
+- **Loose plants keep what holds them.** A vine is always loose, also where it reaches the ground. Any other plant is
+  loose when it stands on nothing: going down from it through plants, the first other block is air, or the plants reach
+  the bottom of the area (`World.loosePlant`). `Vines.sides` tells a vine by its block id, as the table has no way to
+  tell vines from other plants, and reads from its properties which sides it is on. A brush or a selection reads at
+  least 2 layers (5 at the default settings) below what may change, so plants that reach the bottom beside a block that
+  may change are taller than an ordinary plant, such as a vine that runs down past what is read. `Smoother` reads
+  nothing below a selection, so there a plant on the lowest layer is mostly grass: a plant column that reaches the
+  bottom is loose only when it is a vine, or when the whole column, above and below the cell in question, is 3 or more
+  blocks high (`Terrain.loosePlant`). Weeping vines and the like get no rule of their own: packs use those blocks for
+  other things, such as beams, so where they reach the ground they are not loose. In `Directional.owners`, a block with
+  a loose plant under it belongs to no wall direction, as with something built under it, and the tops keep its bottom
+  whole (`builtBelow`). A vine counts as beside only the blocks on the sides it is on (`World.loosePlantOn`). A block
+  with a loose plant beside it belongs only to the wall direction that faces the plant, and with loose plants on two or
+  more sides to none, so a block with a vine on its side is not smoothed from above. The direction that faces a loose
+  plant applies the `plants` option to it: with `plants keep` it leaves the block alone; with `plants remove`, where it
+  changes the block, also by a cut only, it removes the plant (`plantAbove` in `Directional.Pass`). The plant cells
+  straight under it go too (`World.hangingUnder`), down to the first one that holds on to a block beside it
+  (`World.heldBeside`), for a vine on one of the sides it is on: a block that was solid (neither air nor a plant)
+  before the smoothing and still is at that moment. A piece holds a vine only where it fills the side the vine is on,
+  as in the game: else a slab from one smoothing would hold a vine in the next. A piece the smoothing put beside a
+  plant cell doesn't hold it: the cell would be left hanging from nothing, often without even touching the piece. Run
+  in tiles, a piece an earlier tile put there counts as there before, since each tile starts from the blocks the
+  earlier ones wrote. If one of those cells may not change, the block stays. On walls, as for a tall plant, the plant
+  cell straight above a removed one goes as well, since a two-high plant and a vine look the same to the table. No
+  direction puts a piece into an air cell with a plant straight above it (`mayAdd`): with a piece under it the plant
+  would count as standing, and a later direction, or the next smoothing, could cut the block it hangs from. `Smoother`
+  follows the same rules for its tops: no shape that empties a quadrant over a loose plant, no piece under a hanging
+  plant (`underPlant`), and a column whose surface block has a loose plant beside it stays as it is.
 - **Sharp edges.** A top seen from the side is a step of `cliff` or more, so a wall direction leaves it alone, and the
   reverse. The edge between a plateau and its cliff is not rounded off.
 - **Several surfaces per line.** A line along a direction can cross more than one surface, such as the ground under an
@@ -1173,6 +1215,7 @@ energy and solver, in six directions, by turning the area so that "up" points th
   only blocks inside itself. The margin is also what the selection limits count.
 - **Work limit.** A `WorkBudget` carries a deadline and a cap on surfaces per pass. When it runs out the smoother throws
   `TooMuchWork` and returns nothing, so nothing has changed: the algorithm hands its blocks back only at the end.
+  `TooMuchWork.limit()` says which limit it was (time, surfaces, or an interrupted thread); the job picks the reply by it.
 - **The mask.** A smoothing gets an `editable` array (the selection, or the brush's sphere or cylinder). No block outside
   it changes, not even the block below a changed top or a plant above one.
 
@@ -1211,7 +1254,13 @@ new one is ready. The inventory files count by their content, a SHA-1 of each, n
 them again at every start. A saved table (`tables/<pack>.json`) and a fingerprint file hold what it was built from: the
 table format (`TABLE_FORMAT`, raised when the saved table's contents or meaning change, or the fingerprint's layout),
 the Minecraft and Architect versions, the zip, the inventory files and the settings. After a restart, a pack whose
-fingerprint is unchanged loads its table and opens neither the zip nor the client jar. `Downloads` fetches the zips and
+fingerprint is unchanged loads its table and opens neither the zip nor the client jar. At a reload the new `Packs`
+adopts the old one's tables, for every pack the sources still list, on the main thread and before the old one is
+closed: it takes each pack's `Built` record (both tables, the fingerprint they were built from and the status of the
+ready table) in one read, and copies neither an error nor the time of a failure. Each adopted pack is checked one tick
+later by the prewarm, which also reads the default pack, or else at its first use; an unchanged pack keeps its table,
+and a changed one, a change to its overrides included, or one whose last build failed, is built again while its table
+stays in use. What the old worker does after the adoption stays with the old `Packs`. `Downloads` fetches the zips and
 the client jar with a checksum check, into `cache/`, and only when a pack needs it; with `download: false` a zip in
 `packs/<pack>.zip` is used. A download has 10 minutes for its answer and its whole body, so a server that stops sending
 cannot hold up the one worker, and with it every pack. A new zip replaces only that pack's older ones
@@ -1257,7 +1306,7 @@ The rules are in [Threading rules](#threading-rules); these are the ones smoothi
      count as in `RpManager.getRegion`, where the heaviest region wins: `ArchitectPacks.regionPacksIn` leaves out a
      region whose part of the selection a strictly heavier cuboid region holds, so a selection wholly inside a cave
      region is not refused for the lighter mountain region around it. Equal weights both count.
-  2. The worker (`Architect SlabSmooth`, one daemon thread at the lowest priority): the smoothing, within the work budget.
+  2. The worker (`Architect SlabSmooth`, one daemon thread): the smoothing, within the work budget.
   3. Main thread: looks the player and the world up again by their ids. The job is dropped if the player left the server,
      if the world is gone, or, for a selection, if the player left that world. Players are tracked by id, because a biome
      refresh replaces the `Player` object.
@@ -1277,9 +1326,10 @@ The rules are in [Threading rules](#threading-rules); these are the ones smoothi
   delay (`runTask`) in the same tick when a running task schedules it, and hands a chunk over only once a tick has
   ended. Handed on with `runTask`, a read waiting for its chunks never let its tick end, until the watchdog stopped the
   server.
-- **Tables are built on the packs' worker** (`Architect SlabSmooth packs`), a daemon thread at the lowest priority like
-  the job worker. A build takes seconds of CPU, and a new thread would take the priority of the thread that starts it:
-  Paper's main thread, which runs above normal.
+- **Tables are built on the packs' worker** (`Architect SlabSmooth packs`), a daemon thread like the job worker. Both
+  ask for the lowest thread priority: a build takes seconds of CPU, and a new thread would take the priority of the
+  thread that starts it, Paper's main thread, which runs above normal. Java ignores thread priorities on Linux by
+  default, so there they run at the same priority as the server's other threads.
 - **The write is pinned to the world that was read.** `WorldEditSmoothing.open` sets the session's world override around
   `createEditSession` and puts it back. Without that, FAWE writes to the world the player is in at that moment.
 - **For a few milliseconds the player's session points at the job's world.** On FAWE, `WorldEditSmoothing.open` runs on
@@ -1294,8 +1344,8 @@ Interfaces keep the jobs testable without a server. `SmoothJobs` and `SmoothBrus
 
 | Seam | On the server | What the interface is for |
 |---|---|---|
-| `SmoothWorldEdit` | `WorldEditSmoothing` | The only code that calls WorldEdit's sessions: the selection, opening an edit for a player in a world, binding the brush, the wands (the items WorldEdit's configuration names, and the wand a player's session has on an item), and whether the write belongs off the main thread (FAWE). On FAWE 2.16.1, `getBrushTool` can throw a `NullPointerException` in a session whose wands are not set up yet; `bind` answers that one plainly, and a second try works. |
-| `AreaSource` | `ChunkAreaSource` | Reads an area from chunk snapshots into a `LoadedArea` and holds its chunks until `release`. Fails with a message for the player when part of the area has not been generated. |
+| `SmoothWorldEdit` | `WorldEditSmoothing` | The only code that calls WorldEdit's sessions: the selection, opening an edit for a player in a world, binding the brush, the wands (the items WorldEdit's configuration names, and the wand a player's session has on an item), and whether the write belongs off the main thread (FAWE). `bind` uses `getTool` and `setTool`, never `getBrushTool`: on FAWE 2.16.1, `getBrushTool(ItemType)` passes no player on and can throw a `NullPointerException` in a session whose wands are not set up yet. It keeps a `BrushTool` the item already has, except the far wand (`DistanceWand` extends `BrushTool`), and otherwise sets a new one. |
+| `AreaSource` | `ChunkAreaSource` | Reads an area from chunk snapshots into a `LoadedArea` and holds its chunks until `release`. Fails with a `NotGenerated` (a `Refusal` that knows the chunk) when part of the area has not been generated; the job words the reply, by whether the chunk meets the shape's box or only the margin around it. |
 | `BlockTarget` | `EditSessionTarget` | Where the result is written: `stateAt`, `set`, `close`. It sets blocks without block updates (neighbours and update side effects off), so stairs keep their shape and MCME's sugar-cane grass slab and repeater and comparator slabs stay as they are. A `FaweException` (no allowed region, or FAWE's own limit) becomes a `Refused` with its message, recognised by class name because FAWE is not a compile dependency. |
 | `TableSource` | `Packs` | The pack choice for an edit (the named pack, the RP region's, the player's, the default), the packs of the RP regions whose boxes meet a box, and the table for a choice. |
 | `PackSources` | `ArchitectPacks` | Architect's packs: names, inventory folders, download addresses, `RpManager.getRegion`, the RP regions whose bounding boxes meet a box (`RpManager.getRegions`), and `getCurrentRpName`. |
@@ -1315,8 +1365,8 @@ and a scheduler (`FakeScheduler`) that they control.
 - **Property tests** (`AlgorithmPropertiesTest`, `DirectionalTest`, `TableSafetyTest`). On the golden scenes and on random
   terrain: nothing changes outside the mask; block entities (apart from pieces in the table), water, waterlogged states
   and unknown blocks never change; the same seed gives the same result. In `directional`, `tiles` and `top`: no block
-  under a chest changes, every block over a hanging lantern keeps its four bottom octants, and plants follow the
-  `plants` option.
+  under a chest changes, every block over a hanging lantern keeps its four bottom octants, plants follow the
+  `plants` option, and loose plants keep the blocks they hang from.
 - **Table builder** (`TableBuilderRulesTest`) builds a table from a tiny made-up pack and checks the pairing rules.
   `ModelsTest` and `ResourcesTest` cover the model reader.
 - **Rules and wiring** (`SmoothJobsTest`, `SmoothBrushTest`, `PacksTest`, `ArchitectPacksTest`, `ChunkAreaSourceTest`,

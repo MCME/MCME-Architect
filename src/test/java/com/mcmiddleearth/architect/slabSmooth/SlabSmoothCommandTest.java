@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.Permission;
 import com.mcmiddleearth.architect.PluginData;
@@ -338,6 +339,29 @@ class SlabSmoothCommandTest {
     }
 
     @Test
+    void optionsSaysWhenBlocksAllIsOnlyAWishWithoutThePermission() {
+        PlayerMock builder = player(world, SLAB_SMOOTH);
+        PermissionAttachment all = builder.addAttachment(plugin, SLAB_SMOOTH_ALL_BLOCKS.getPermissionNode(), true);
+        answer(builder, "sls set blocks all");
+
+        String with = answer(builder, "sls options").get(0);
+        assertTrue(with.contains("blocks=all*") && !with.contains("needs a permission"), with);
+
+        builder.removeAttachment(all);
+        String without = answer(builder, "sls options").get(0);
+        assertEquals(with.replace("blocks=all*", "blocks=all* (needs a permission; terrain is used)"), without,
+                "only blocks changes");
+    }
+
+    @Test
+    void optionsLeavesBlocksTerrainAsItWas() {
+        PlayerMock builder = player(world, SLAB_SMOOTH);
+
+        String shown = answer(builder, "sls options").get(0);
+        assertTrue(shown.contains("blocks=terrain") && !shown.contains("needs a permission"), shown);
+    }
+
+    @Test
     void aRevokedAllBlocksPermissionIsIgnoredAtStart() {
         awaitTables();
         PlayerMock builder = player(world, SLAB_SMOOTH);
@@ -571,7 +595,7 @@ class SlabSmoothCommandTest {
         };
         plugin.getLogger().addHandler(handler);
         try {
-            assertEquals(List.of("error: Something went wrong; the server log has the details."), answer(builder, "sls selection"));
+            assertEquals(List.of("error: " + SmoothJobs.failed(LogFileManager.location(plugin))), answer(builder, "sls selection"));
         } finally {
             plugin.getLogger().removeHandler(handler);
         }

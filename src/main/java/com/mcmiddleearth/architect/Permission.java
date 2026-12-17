@@ -28,6 +28,8 @@ public enum Permission {
     FULL_BRIGHTNESS       ("architect.fullBrightness"),
     RESOURCE_PACK_SWITCH  ("architect.resourcePackSwitcher"),
     RESOURCE_PACK_ADMIN   ("architect.resourcePackAdmin"),
+    RESOURCE_PACK_REGIONS ("architect.resourcePackRegions"),
+    RESOURCE_PACK_REGIONS_DELETE ("architect.resourcePackRegions.delete"),
     PLACE_HALF_DOOR       ("architect.place.halfDoor"),
     PLACE_HALF_BED        ("architect.place.halfBed"),
     PLACE_TORCH           ("architect.place.torch"),

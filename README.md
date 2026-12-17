@@ -12,7 +12,7 @@ behave on the build server and gives builders the tools to build Middle-earth:
 
 ## Status
 
-**3.4.0** (November 2026) is the current release, for Paper 26.2, and it runs on MCME's servers. `master` holds the
+**3.4.1** (December 2026) is the current release, for Paper 26.2, and it runs on MCME's servers. `master` holds the
 releases; the next version is built on `development`.
 
 ## Features
@@ -44,8 +44,8 @@ releases; the next version is built on `development`.
 - **Live biome tuning:** `/biometune` and an in-game editor change a biome's colours and atmosphere while players watch,
   without a restart. Saving writes the biome into its datapack.
 - **Terrain smoothing:** `/sls` rounds off stair-stepped terrain with a resource pack's slabs, stairs and vertical slabs,
-  on a WorldEdit selection or with a brush, and `//undo` takes it back. Off until a world switches it on. Written by
-  Toti Gonzales.
+  on a WorldEdit selection, on a box given by its corners (`/sls area`) or with a brush, and `//undo` takes it back.
+  Off until a world switches it on. Written by Toti Gonzales.
 - **Map layers:** resource-pack regions, item-block limits and budgets, no-physics exception areas, and where custom
   biomes are painted, drawn on the dynmap web map.
 - **Comfort:**

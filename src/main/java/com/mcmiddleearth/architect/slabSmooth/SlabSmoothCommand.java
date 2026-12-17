@@ -82,7 +82,7 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
         } catch (InvalidToolBindException e) {
             error(cs, "The brush can't be bound to that item: " + e.getMessage());
         } catch (LinkageError e) { // WorldEdit or the server isn't what this was built for: SlabSmooth switches off
-            error(cs, SmoothJobs.FAILED);
+            error(cs, SmoothJobs.failed(SlabSmooth.logLocation()));
             SlabSmooth.fail(e);
         } catch (RuntimeException e) { // unexpected, such as an IllegalArgumentException from WorldEdit or Bukkit
             failed(cs, label, args, e);
@@ -92,7 +92,7 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
 
     /** Something unexpected: the player is told it went wrong, and the log gets it with its stack trace. */
     private static void failed(CommandSender cs, String label, String[] args, RuntimeException e) {
-        error(cs, SmoothJobs.FAILED);
+        error(cs, SmoothJobs.failed(SlabSmooth.logLocation()));
         Log.warn(cs.getName() + ": /" + label + " " + String.join(" ", args) + " failed", e);
     }
 
@@ -183,9 +183,8 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
                     + "bone, to bind the brush to.");
         }
         // Never on a wand: the item WorldEdit's configuration names, which catches it before a session has bound
-        // anything, or a wand the player's session has on the item (/tool selwand and /tool navwand move them). On
-        // FAWE, binding to the selection wand fails. Binding to the navigation wand there, or to either wand on plain
-        // WorldEdit, would replace the wand; refusing those is a choice, so that a builder keeps their wands.
+        // anything, or a wand the player's session has on the item (/tool selwand, /tool navwand and /tool farwand move
+        // them). Binding to a wand would replace it; refusing that is a choice, so that a builder keeps their wands.
         String wand = SlabSmooth.worldEdit().wandName(item);
         if (wand == null) {
             wand = SlabSmooth.worldEdit().boundWand(player, item);
@@ -257,9 +256,12 @@ public class SlabSmoothCommand extends AbstractArchitectCommand {
 
     private static void options(Player player, SlabSmooth.Parts parts) {
         Map<String, String> defaults = parts.defaults().values();
+        boolean mayUseAll = PluginData.hasPermission(player, Permission.SLAB_SMOOTH_ALL_BLOCKS);
         List<String> shown = new ArrayList<>();
         parts.options().of(player.getUniqueId()).values()
-                .forEach((name, value) -> shown.add(name + "=" + value + (value.equals(defaults.get(name)) ? "" : "*")));
+                .forEach((name, value) -> shown.add(name + "=" + value + (value.equals(defaults.get(name)) ? "" : "*")
+                        + (name.equals("blocks") && value.equals("all") && !mayUseAll
+                        ? " (needs a permission; terrain is used)" : "")));
         info(player, "Your settings (* = changed): " + String.join(", ", shown));
     }
 

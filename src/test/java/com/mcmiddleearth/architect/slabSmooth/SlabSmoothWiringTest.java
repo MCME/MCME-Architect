@@ -1,6 +1,7 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
 import com.mcmiddleearth.architect.ArchitectPlugin;
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.Modules;
 import com.mcmiddleearth.architect.PluginData;
 import com.mcmiddleearth.architect.slabSmooth.core.Options;
@@ -13,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterAll;
@@ -36,11 +38,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -61,7 +65,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 class SlabSmoothWiringTest {
 
     private static final String JOB_WORKER = "Architect SlabSmooth", PACKS_WORKER = "Architect SlabSmooth packs";
-    private static final String FAILED = "Something went wrong; the server log has the details.";
 
     @TempDir
     static Path dir;
@@ -288,7 +291,7 @@ class SlabSmoothWiringTest {
             logged.clear();
 
             builder.performCommand("sls selection");
-            assertEquals(List.of("error: " + FAILED), told(builder));
+            assertEquals(List.of("error: " + SmoothJobs.failed(LogFileManager.location(plugin))), told(builder));
             builder.performCommand("sls packs");
             List<String> next = told(builder);
             assertEquals(1, next.size(), next.toString());
@@ -302,6 +305,30 @@ class SlabSmoothWiringTest {
             assertNull(SlabSmooth.brushContext(), "brushes bound before do nothing");
             SlabSmooth.reload();
             assertFalse(SlabSmooth.isAvailable(), "a reload doesn't switch it on again: the cause is still there");
+        } finally {
+            server.getPluginManager().disablePlugin(worldEditPlugin);
+        }
+    }
+
+    @Test
+    void aFailureNamesTheServerLogWhenArchitectHasNoLogFile() {
+        Plugin worldEditPlugin = server.getPluginManager().getPlugin("WorldEdit"); // an earlier test may have made it
+        if (worldEditPlugin == null) {
+            worldEditPlugin = MockBukkit.createMockPlugin("WorldEdit");
+        }
+        server.getPluginManager().enablePlugin(worldEditPlugin);
+        try {
+            useFakes();
+            PluginData.setModuleEnabled(world, Modules.SLAB_SMOOTH, true);
+            worldEdit.failures.put("selection", new IllegalStateException("test: a failure"));
+            PlayerMock builder = op();
+            LogFileManager.uninstall(plugin); // the state logging.file.enabled: false leaves
+            try {
+                builder.performCommand("sls selection");
+                assertEquals(List.of("error: Something went wrong; the details are in the server log."), told(builder));
+            } finally {
+                LogFileManager.install(plugin);
+            }
         } finally {
             server.getPluginManager().disablePlugin(worldEditPlugin);
         }
@@ -361,11 +388,13 @@ class SlabSmoothWiringTest {
     }
 
     @Test
-    void reloadReadsTheSettingsAgainAndForgetsPlayerOptions() {
+    void reloadReadsTheSettingsAgainAndKeepsPlayerOptions() {
         useFakes();
         PlayerMock builder = op();
         builder.performCommand("sls set band 3");
         assertEquals(List.of("info: band = 3, for your selections, areas and brush."), told(builder));
+        builder.performCommand("sls pack " + FakePackSources.PACK);
+        told(builder);
         SmoothJobs jobs = SlabSmooth.jobs();
         Packs before = SlabSmooth.parts().packs();
         plugin.getConfig().set("slabSmooth.brush.maxRadius", 20);
@@ -376,12 +405,16 @@ class SlabSmoothWiringTest {
 
             assertTrue(SlabSmooth.isAvailable());
             assertEquals(20, SlabSmooth.parts().settings().maxBrushRadius(), "the settings are read again");
-            assertEquals(1, SlabSmooth.parts().options().of(builder.getUniqueId()).band,
-                    "the player's own band is forgotten, and the new default applies");
+            assertEquals(3, SlabSmooth.parts().options().of(builder.getUniqueId()).band,
+                    "the player's own band stays, over the new default");
             builder.performCommand("sls options");
             List<String> options = told(builder);
             assertEquals(1, options.size(), options.toString());
-            assertTrue(options.get(0).contains(" band=1,"), options.get(0));
+            assertTrue(options.get(0).contains(" band=3*,"), options.get(0));
+            builder.performCommand("sls pack");
+            List<String> pack = told(builder);
+            assertEquals(1, pack.size(), pack.toString());
+            assertTrue(pack.get(0).contains(FakePackSources.PACK), pack.get(0));
             assertSame(jobs, SlabSmooth.jobs(), "the jobs stay: they hold the server-wide lock");
             assertNotSame(before, SlabSmooth.parts().packs(), "the packs are read again with the new settings");
             assertFalse(before.rebuild(FakePackSources.PACK), "the old packs are closed");
@@ -391,6 +424,169 @@ class SlabSmoothWiringTest {
             plugin.saveConfig();
             server.dispatchCommand(console, "architect reload");
         }
+    }
+
+    // An override for a pack that does not exist is kept in the settings, but the log says nothing will use it.
+    @Test
+    void anOverrideForAPackThatDoesNotExistIsReportedAtStartAndAtReload() {
+        String line = "slabSmooth in config.yml: overrides.Nowhere: there is no pack of that name (packs: "
+                + FakePackSources.PACK + "), so it is ignored";
+        plugin.getConfig().set("slabSmooth.overrides.Nowhere.exclude", List.of("x"));
+        plugin.saveConfig();
+        try {
+            useFakes();
+            assertEquals(1, logged.stream().filter(r -> line.equals(r.getMessage())).count(), "at the start: " + messages());
+            assertEquals(Level.WARNING, logged.stream().filter(r -> line.equals(r.getMessage())).findFirst().orElseThrow().getLevel());
+            assertTrue(SlabSmooth.parts().settings().overrides().containsKey("Nowhere"), "still kept");
+            logged.clear();
+
+            server.dispatchCommand(console, "architect reload");
+
+            assertEquals(1, logged.stream().filter(r -> line.equals(r.getMessage())).count(), "at the reload: " + messages());
+        } finally {
+            plugin.getConfig().set("slabSmooth.overrides", null);
+            plugin.saveConfig();
+            server.dispatchCommand(console, "architect reload");
+        }
+    }
+
+    // slabSmooth holding a value instead of settings: one line at the start, and the defaults. Nothing under the key,
+    // or an empty section, is quiet.
+    @Test
+    void aSlabSmoothKeyThatHoldsNoSettingsIsReported() {
+        String line = "slabSmooth in config.yml must hold settings of its own, not '5'; using the defaults";
+        Object download = plugin.getConfig().get("slabSmooth.download");
+        String clientJar = plugin.getConfig().getString("slabSmooth.vanilla.clientJar");
+        try {
+            plugin.getConfig().set("slabSmooth", 5);
+            useFakes();
+            assertEquals(List.of(line), slabSmoothWarnings(), "at the start");
+            assertEquals(SlabSmoothSettings.DEFAULTS, SlabSmooth.parts().settings());
+
+            for (boolean emptySection : new boolean[] {false, true}) {
+                plugin.getConfig().set("slabSmooth", null);
+                if (emptySection) {
+                    plugin.getConfig().createSection("slabSmooth");
+                }
+                logged.clear();
+                useFakes();
+                assertEquals(List.of(), slabSmoothWarnings(),
+                        emptySection ? "an empty section" : "nothing under the key");
+            }
+        } finally {
+            plugin.getConfig().set("slabSmooth", null);
+            plugin.getConfig().set("slabSmooth.download", download);
+            plugin.getConfig().set("slabSmooth.vanilla.clientJar", clientJar);
+        }
+    }
+
+    // A defaultPack that no pack has: one line at the start. None for a pack that exists, and none when the key isn't
+    // set, also where no pack has the default name.
+    @Test
+    void aDefaultPackThatDoesNotExistIsReported() {
+        try {
+            plugin.getConfig().set("slabSmooth.defaultPack", "Nowhere");
+            useFakes();
+            assertEquals(List.of("slabSmooth in config.yml: defaultPack: there is no pack named Nowhere (packs: "
+                    + FakePackSources.PACK + ")"), slabSmoothWarnings(), "at the start");
+            logged.clear();
+            useFakesListingNoPacks();
+            assertEquals(List.of("slabSmooth in config.yml: defaultPack: there is no pack named Nowhere (packs: none)"),
+                    slabSmoothWarnings(), "with no packs at all");
+
+            plugin.getConfig().set("slabSmooth.defaultPack", FakePackSources.PACK);
+            logged.clear();
+            useFakes();
+            assertEquals(List.of(), slabSmoothWarnings(), "a pack that exists");
+
+            plugin.getConfig().set("slabSmooth.defaultPack", null);
+            logged.clear();
+            useFakesListingNoPacks();
+            assertEquals(List.of(), slabSmoothWarnings(), "the key isn't set");
+            assertFalse(SlabSmooth.parts().packs().names().contains(SlabSmooth.parts().settings().defaultPack()),
+                    "though no pack has the default name");
+        } finally {
+            plugin.getConfig().set("slabSmooth.defaultPack", null);
+        }
+    }
+
+    /** SlabSmooth again, on the fakes, but with a list of packs that is empty. */
+    private void useFakesListingNoPacks() {
+        PackSources none = new PackSources() {
+            @Override
+            public List<String> packs() {
+                return List.of();
+            }
+
+            @Override
+            public Path inventory(String pack) {
+                return sources.inventory(pack);
+            }
+
+            @Override
+            public Source source(String pack) {
+                return sources.source(pack);
+            }
+
+            @Override
+            public String regionPack(Location location) {
+                return sources.regionPack(location);
+            }
+
+            @Override
+            public Set<String> regionPacksIn(World world, BlockVector3 min, BlockVector3 max) {
+                return sources.regionPacksIn(world, min, max);
+            }
+
+            @Override
+            public String currentPack(Player player) {
+                return sources.currentPack(player);
+            }
+        };
+        SlabSmooth.disable();
+        SlabSmooth.enable(plugin, () -> new SlabSmooth.Services(none, worldEdit, areas));
+    }
+
+    @Test
+    void theLogIsArchitectsWhileSlabSmoothRunsAndTheServersWithoutAPlugin() {
+        String architectsLog = LogFileManager.location(plugin);
+        assertTrue(architectsLog.startsWith("Architect's log"), "Architect's own log here: " + architectsLog);
+        assertEquals(architectsLog, SlabSmooth.logLocation(), "while SlabSmooth runs");
+
+        SlabSmooth.disable();
+
+        assertEquals("the server log", SlabSmooth.logLocation(), "with no plugin");
+    }
+
+    /** The warnings about the slabSmooth section logged since the list was last cleared. */
+    private List<String> slabSmoothWarnings() {
+        synchronized (logged) {
+            return logged.stream().filter(r -> r.getLevel() == Level.WARNING)
+                    .map(LogRecord::getMessage).filter(message -> message.startsWith("slabSmooth in")).toList();
+        }
+    }
+
+    private List<String> messages() {
+        synchronized (logged) {
+            return logged.stream().map(LogRecord::getMessage).toList();
+        }
+    }
+
+    // The new packs take the tables of the old ones, so a job right after a reload isn't told the pack is read for the
+    // first time.
+    @Test
+    void aPackThatWasReadyIsReadyAfterAReload() {
+        useFakes();
+        awaitTable();
+        PlayerMock builder = op();
+
+        SlabSmooth.reload();
+
+        assertDoesNotThrow(() -> SlabSmooth.jobs().start(builder, world, box(), null, true, new Options()),
+                "no \"first time\" reply");
+        List<String> said = awaitTold(builder);
+        assertEquals(1, said.size(), said.toString());
+        assertTrue(said.get(0).startsWith("info: "), said.get(0));
     }
 
     @Test

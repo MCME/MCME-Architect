@@ -184,8 +184,7 @@ final class ChunkAreaSource implements AreaSource {
             waiting--;
             Chunk chunk = requested.get(i).join();
             if (chunk == null) {
-                throw new Refusal("Part of the area (chunk " + (cx0 + i / chunksZ) + ", " + (cz0 + i % chunksZ)
-                        + ") hasn't been generated; SlabSmooth only smooths existing terrain.");
+                throw new NotGenerated(cx0 + i / chunksZ, cz0 + i % chunksZ);
             }
             return chunk;
         }

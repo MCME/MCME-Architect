@@ -66,6 +66,8 @@ public class RpManager {
     private static final String rpDatabaseConfig = "rpSettingsDatabase";
 
     private static final Map<String, RpRegion> regions = new java.util.concurrent.ConcurrentHashMap<>();
+    /** How many region files are read but have no region yet: see init(). Main thread only. */
+    private static int regionsLoading;
 
     private static final Map<UUID,RpPlayerData> playerRpData = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -106,19 +108,30 @@ public class RpManager {
                 YamlConfiguration config = new YamlConfiguration();
                 config.load(file);
                 final ConfigurationSection section = config.getConfigurationSection("rpRegion");
+                regionsLoading++;
                 new BukkitRunnable() {
                     int counter = 10;
                     @Override
                     public void run() {
-                        RpRegion region = RpRegion.loadFromMap((Map<String,Object>)section.getValues(true));
+                        RpRegion region;
+                        try {
+                            region = RpRegion.loadFromMap((Map<String,Object>)section.getValues(true));
+                        } catch (RuntimeException ex) { // trying again wouldn't help
+                            Log.error("RP region file " + file.getName() + " is damaged, so its region isn't loaded", ex);
+                            regionsLoading--;
+                            cancel();
+                            return;
+                        }
                         if(region!=null) {
                             DevUtil.log("loaded region: "+region.getName());
                             addRegion(region);  
+                            regionsLoading--;
                             cancel();
                         } else {
                             counter--;
                             DevUtil.log("failed to load region: "+region+" tries left: "+counter);
                             if(counter<1) {
+                                regionsLoading--;
                                 cancel();
                             }
                         }
@@ -156,16 +169,29 @@ public class RpManager {
         return new File(regionFolder, name + ".reg").exists();
     }
     
+    /** Whether region files read at the last start or reload are still waiting for their region to be loaded. */
+    public static boolean areRegionsLoading() {
+        return regionsLoading > 0;
+    }
+
     /** The regions changed: the web map's RP-region layer is drawn again. */
     public static void updateDynmapRegions() {
         MapLayers.changed(RpRegionLayer.ID);
     }
     
+    /**
+     * Takes a region away, with its file. When the file can't be deleted, the region comes back at the next start or
+     * reload: the log says so, and {@link #regionFileExists} is still true.
+     */
     public static boolean removeRegion(String name) {
         RpRegion region = name == null ? null : regions.get(name);
         if(region!=null) {
             regions.remove(name);
-            new File(regionFolder,name+".reg").delete();
+            File file = new File(regionFolder,name+".reg");
+            if(!file.delete() && file.exists()) {
+                Log.warn("The file of RP region " + name + " couldn't be deleted, so the region comes back at the next"
+                        + " start or reload: " + file);
+            }
             updateDynmapRegions();
             return true;
         }

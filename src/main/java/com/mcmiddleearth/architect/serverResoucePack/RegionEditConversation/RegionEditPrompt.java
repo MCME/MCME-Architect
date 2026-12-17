@@ -19,6 +19,7 @@ package com.mcmiddleearth.architect.serverResoucePack.RegionEditConversation;
 import com.mcmiddleearth.architect.PluginData;
 import com.mcmiddleearth.architect.serverResoucePack.RpManager;
 import com.mcmiddleearth.architect.serverResoucePack.RpRegion;
+import com.mcmiddleearth.architect.serverResoucePack.RpRegionLog;
 import com.mcmiddleearth.architect.util.WorldEditGuard;
 import com.mcmiddleearth.pluginutil.WEUtil;
 import com.mcmiddleearth.pluginutil.NumericUtil;
@@ -31,6 +32,7 @@ import com.sk89q.worldedit.regions.Region;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import org.bukkit.ChatColor;
 import org.bukkit.conversations.ConversationAbandonedEvent;
 import org.bukkit.conversations.ConversationAbandonedListener;
@@ -59,6 +61,13 @@ public class RegionEditPrompt extends StringPrompt implements ConversationAbando
 
     @Override
     public Prompt acceptInput(ConversationContext cc, String input) {
+        Map<String,String> before = RpRegionLog.describe(getRegion(cc));
+        Prompt next = edit(cc, input);
+        RpRegionLog.changed(getPlayer(cc), before, getRegion(cc));
+        return next;
+    }
+
+    private Prompt edit(ConversationContext cc, String input) {
         ChatColor ccStressed = PluginData.getMessageUtil().HIGHLIGHT_STRESSED;
         ChatColor ccHigh = PluginData.getMessageUtil().HIGHLIGHT;
         ChatColor ccError = PluginData.getMessageUtil().ERROR;

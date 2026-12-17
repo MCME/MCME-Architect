@@ -1,11 +1,13 @@
 package com.mcmiddleearth.architect.slabSmooth;
 
+import com.mcmiddleearth.architect.LogFileManager;
 import com.mcmiddleearth.architect.slabSmooth.core.Options;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -17,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
@@ -30,10 +33,15 @@ import java.util.logging.Level;
  * <p>Nothing starts where no world has the module on: the worker's thread starts with the first job, and a pack is
  * read when it is first used, or one tick after a start or a reload if a loaded world has the module on.
  *
- * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch, so each
- * player's options and pack are forgotten, as Toti's reload did. The jobs stay: they hold the server-wide lock and the
- * running job, and read the new parts when the next job starts. A brush asks for its context at every click, so one
- * bound before a reload uses the new parts, and one bound before a disable does nothing.
+ * <p>A reload ({@code /architect reload}) builds new settings, packs, player options and module switch. Each player
+ * keeps the options they changed, on top of the new defaults, and keeps the pack they named while the new packs still
+ * know it; a named pack that is gone goes back to automatic. A restart forgets all of it. The new packs take over the
+ * tables the old ones have built, so a pack that was ready stays ready and nobody is told to try again. Each of those
+ * packs is checked one tick after the reload, as the default pack is read, or else at its first use; it is read again
+ * only if something its table is built from changed (its zip or address, its inventory, the settings that shape the
+ * table, the versions), and its old table stays in use until the new one is ready. The jobs stay: they hold the
+ * server-wide lock and the running job, and read the new parts when the next job starts. A brush asks for its context
+ * at every click, so one bound before a reload uses the new parts, and one bound before a disable does nothing.
  */
 public final class SlabSmooth {
 
@@ -46,7 +54,7 @@ public final class SlabSmooth {
 
         /** The services on the server. The chunks are read on the main thread, in later ticks of scheduler. */
         static Services onTheServer(JavaPlugin owner, BukkitScheduler scheduler) {
-            return new Services(new ArchitectPacks(owner, owner.getLogger()), new WorldEditSmoothing(owner.getLogger()),
+            return new Services(new ArchitectPacks(owner, owner.getLogger()), new WorldEditSmoothing(),
                     new ChunkAreaSource(owner, nextTick(owner, scheduler), System::nanoTime));
         }
     }
@@ -122,10 +130,10 @@ public final class SlabSmooth {
             thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
-        parts = parts(owner, given);
+        parts = parts(owner, given, null);
         jobs = new SmoothJobs(owner.getLogger(), () -> parts.packs(), () -> parts.settings(), given.areas(),
                 given.worldEdit(), mainThread, worker, System::nanoTime, Bukkit::getPlayer, Bukkit::getWorld,
-                SlabSmooth::fail);
+                SlabSmooth::fail, SlabSmooth::logLocation);
         problems = List.of();
         owner.getLogger().info(describe(parts));
         prewarmSoon(owner);
@@ -171,7 +179,7 @@ public final class SlabSmooth {
             return;
         }
         try {
-            parts = parts(owner, services);
+            parts = parts(owner, services, old);
             owner.getLogger().info(describe(parts));
             prewarmSoon(owner);
         } catch (RuntimeException | LinkageError e) {
@@ -230,6 +238,15 @@ public final class SlabSmooth {
     }
 
     /**
+     * Where Architect's log, with the details of a failure, can be read: the phrase for a reply. "The server log" while
+     * there is no plugin. Any thread: a brush click runs on FAWE's.
+     */
+    static String logLocation() {
+        JavaPlugin owner = plugin;
+        return owner == null ? "the server log" : LogFileManager.location(owner);
+    }
+
+    /**
      * Whether WorldEdit or FastAsyncWorldEdit is running. Asked each time it matters, not at start: Architect starts
      * before either.
      */
@@ -261,18 +278,37 @@ public final class SlabSmooth {
 
     // ---------------------------------------------------------------------------------------------------------
 
-    private static Parts parts(JavaPlugin owner, Services given) {
-        SlabSmoothSettings settings = SlabSmoothSettings.from(owner.getConfig().getConfigurationSection("slabSmooth"),
-                warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning));
+    /** @param before the parts this replaces, or null at the start: the players' options carry over from them */
+    private static Parts parts(JavaPlugin owner, Services given, Parts before) {
+        Consumer<String> warn = warning -> owner.getLogger().warning("slabSmooth in config.yml: " + warning);
+        Object raw = owner.getConfig().get("slabSmooth");
+        if (raw != null && !(raw instanceof ConfigurationSection)) { // nothing under the key is quiet: all defaults
+            owner.getLogger().warning("slabSmooth in config.yml must hold settings of its own, not '" + raw
+                    + "'; using the defaults");
+        }
+        ConfigurationSection section = raw instanceof ConfigurationSection s ? s : null;
+        SlabSmoothSettings settings = SlabSmoothSettings.from(section, warn);
+        List<String> known = given.sources().packs();
+        String names = known.isEmpty() ? "none" : String.join(", ", known);
+        if (section != null && section.contains("defaultPack") && !known.contains(settings.defaultPack())) {
+            warn.accept("defaultPack: there is no pack named " + settings.defaultPack() + " (packs: " + names + ")");
+        }
+        settings.overrides().keySet().stream().filter(pack -> !known.contains(pack)).forEach(pack -> warn.accept("overrides." + pack
+                + ": there is no pack of that name (packs: " + names + "), so it is ignored"));
         Options defaults = new Options();
         settings.defaults().forEach(defaults::set); // each was checked when the settings were read
         Packs packs = new Packs(owner.getLogger(), owner.getDataFolder().toPath().resolve("slabSmooth"), settings,
                 given.sources(), new Packs.Versions(Bukkit.getMinecraftVersion(), owner.getPluginMeta().getVersion()),
                 SlabSmooth::validState, SlabSmooth::hasBlockEntity);
-        PlayerOptions options = new PlayerOptions(defaults);
+        if (before != null) {
+            packs.adopt(before.packs()); // the tables built so far: a pack that was ready stays ready
+        }
+        PlayerOptions options = before == null ? new PlayerOptions(defaults)
+                : new PlayerOptions(defaults, before.options(), packs.names()::contains);
         ModuleSwitch module = new ModuleSwitch(mainThread);
         return new Parts(settings, defaults, packs, options, module,
-                new SmoothBrush.Context(packs, options, module, settings.maxBrushRadius(), SlabSmooth::fail));
+                new SmoothBrush.Context(packs, options, module, settings.maxBrushRadius(), SlabSmooth::fail,
+                        SlabSmooth::logLocation));
     }
 
     private static String describe(Parts current) {
@@ -284,8 +320,8 @@ public final class SlabSmooth {
     /**
      * One tick from now, once every plugin and world is up, every loaded world's switch is read, on the main thread as
      * ModuleSwitch must read them, so a brush click from FAWE's thread knows them all. Then the default pack is read,
-     * unless no loaded world has SlabSmooth on. Handed to mainThread, so a start or reload from inside a running task
-     * still waits for the next tick.
+     * and the packs taken over at a reload are checked, unless no loaded world has SlabSmooth on. Handed to mainThread,
+     * so a start or reload from inside a running task still waits for the next tick.
      */
     private static void prewarmSoon(JavaPlugin owner) {
         mainThread.execute(() -> {

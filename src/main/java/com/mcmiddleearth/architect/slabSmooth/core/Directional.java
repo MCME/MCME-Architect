@@ -3,7 +3,6 @@ package com.mcmiddleearth.architect.slabSmooth.core;
 import com.mcmiddleearth.architect.slabSmooth.core.Shapes.Config;
 import com.mcmiddleearth.architect.slabSmooth.core.Shapes.Piece;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -28,7 +27,9 @@ import static com.mcmiddleearth.architect.slabSmooth.core.Table.TERRAIN;
  * <p>Every surface block belongs to one direction: the one it faces most (from the blurred terrain), among the
  * directions its material has pieces for, with tops preferred on 45 degree slopes. A block with something built on
  * it belongs to none ({@link #owners}). One with something built under it, or with a plant on it, belongs to no wall:
- * the tops keep the first one's bottom whole, and apply the plants option to the second. Grass has only a slab, so a
+ * the tops keep the first one's bottom whole, and apply the plants option to the second. A loose plant, a vine or one
+ * that hangs like it, keeps the blocks it hangs from: only the pass that faces it may change them, except that the
+ * tops may still smooth the top of the block it hangs under, keeping that block's bottom whole. Grass has only a slab, so a
  * wall that takes a grass block (at a cliff edge, or on a face steeper than 45 degrees) can only cut its top half
  * away or put a slab beside it. The directions run one after another, tops first, each on the result of the last.
  *
@@ -45,6 +46,9 @@ public final class Directional {
     private static final int[] ORDER = {UP, EAST, WEST, SOUTH, NORTH, DOWN};
     private static final String[] NAMES = {"tops", "undersides", "east walls", "west walls", "south walls", "north walls"};
     private static final double TOP_PREFERENCE = 0.1;
+
+    /** Per wall direction: the side on which a plant in front of that wall has the wall. */
+    private static final int[] PLANT_SIDE = {0, 0, Vines.WEST, Vines.EAST, Vines.NORTH, Vines.SOUTH};
 
     static final int NONE = Smoother.NONE, FIXED = Smoother.FIXED, FREE = Smoother.FREE;
     static final byte ADD_NONE = 0, ADD_SLAB = 1, ADD_ANY = 2;
@@ -71,18 +75,9 @@ public final class Directional {
         Totals totals = new Totals();
         for (int dir : ORDER) {
             budget.checkTime();
-            Pass pass = new Pass(world, new Frame(dir, width, height, length), opts, editable, owner, false, budget);
+            Pass pass = new Pass(world, new Frame(dir, width, height, length), opts, editable, owner, budget);
             pass.run(log, totals);
         }
-        return totals.result(world);
-    }
-
-    /** Tops only, topmost surface per column, with the top-only smoother's ground rules: must match it exactly. */
-    static Smoother.Result smoothTopsLikePrototype(int[] blocks, int height, int length, int width, List<String> palette,
-                                                   Table table, Options opts) {
-        World world = new World(blocks, height, length, width, palette, table);
-        Totals totals = new Totals();
-        new Pass(world, new Frame(UP, width, height, length), opts, null, null, true, WorkBudget.NONE).run(null, totals);
         return totals.result(world);
     }
 
@@ -95,8 +90,13 @@ public final class Directional {
         final int h, l, w, n;
         final List<String> palette;
         final List<Table.Kind3> kinds = new ArrayList<>();
+        /** Per palette entry: the sides a vine is on ({@link Vines#sides}). */
+        private final List<Integer> vineSides = new ArrayList<>();
         final Map<String, Integer> index = new HashMap<>();
         final Table table;
+        /** Scratch for support(): made at the first call, then reused. Never returned. */
+        private boolean[] supportGround;
+        private int[] supportList;
 
         World(int[] blocks, int h, int l, int w, List<String> palette, Table table) {
             this.original = blocks;
@@ -109,6 +109,7 @@ public final class Directional {
             this.table = table;
             for (int i = 0; i < this.palette.size(); i++) {
                 kinds.add(table.kind3(this.palette.get(i)));
+                vineSides.add(Vines.sides(this.palette.get(i)));
                 index.putIfAbsent(this.palette.get(i), i);
             }
         }
@@ -117,6 +118,7 @@ public final class Directional {
             return index.computeIfAbsent(state, s -> {
                 palette.add(s);
                 kinds.add(table.kind3(s));
+                vineSides.add(Vines.sides(s));
                 return palette.size() - 1;
             });
         }
@@ -151,6 +153,69 @@ public final class Directional {
         }
 
         /**
+         * Whether block i is a loose plant: a plant that stands on nothing. A vine always is, also where it reaches the
+         * ground. Any other plant is when, going down from it through plants, the first other block is air, or there is
+         * none: the plants reach the bottom of the area. A brush or a selection reads at least two layers below what
+         * may change, so such plants beside a block that may change are taller than an ordinary plant.
+         */
+        boolean loosePlant(int i) {
+            if (!plant(i)) {
+                return false;
+            }
+            if (vineSides.get(blocks[i]) != Vines.NO_VINE) {
+                return true;
+            }
+            for (int j = i - w * l; j >= 0; j -= w * l) {
+                if (!plant(j)) {
+                    return kind(j).category() == AIR;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * How many plant blocks straight under block i hang from it: down to, and not including, the first that holds
+         * on to a block beside it ({@link #heldBeside}), or to the end of the plant. Outside the area counts as open.
+         */
+        int hangingUnder(int i) {
+            int count = 0;
+            for (int j = i - w * l; j >= 0 && plant(j) && !heldBeside(j); j -= w * l) {
+                count++;
+            }
+            return count;
+        }
+
+        /**
+         * Whether plant block i holds on to one of its four sides, for a vine one of those it is on: a block that was
+         * neither air nor a plant before this smoothing, and still isn't. A piece this smoothing put into the air beside
+         * it doesn't hold it: the plant would be left hanging from nothing. Run in tiles, a piece that an earlier tile
+         * put there counts as there before. A piece holds a vine only where it fills the side the vine is on, as in the
+         * game: beside a slab that an earlier smoothing put there, the vine would hang half a block from anything.
+         */
+        private boolean heldBeside(int i) {
+            int x = i % w, z = (i / w) % l, vine = vineSides.get(blocks[i]);
+            return x > 0 && holds(i - 1, vine, Vines.WEST) || x + 1 < w && holds(i + 1, vine, Vines.EAST)
+                    || z > 0 && holds(i - w, vine, Vines.NORTH) || z + 1 < l && holds(i + w, vine, Vines.SOUTH);
+        }
+
+        private boolean holds(int i, int vine, int side) {
+            int before = kinds.get(original[i]).category();
+            if (!Vines.on(vine, side) || free(i) || before == AIR || before == DECOR) {
+                return false;
+            }
+            int facing = Vines.facing(side);
+            return vine == Vines.NO_VINE || kind(i).category() != PIECE || (kind(i).mask() & facing) == facing;
+        }
+
+        /**
+         * Whether block i is a loose plant that is on the block to its given side. Any loose plant but a vine counts as
+         * on all the blocks beside it, as its state doesn't tell.
+         */
+        boolean loosePlantOn(int i, int side) {
+            return loosePlant(i) && Vines.on(vineSides.get(blocks[i]), side);
+        }
+
+        /**
          * Whether air block i is a one-block gap along an axis (0 x, 1 z, 2 y): something other than air or plants on
          * both sides. Outside the area counts as open.
          */
@@ -166,19 +231,26 @@ public final class Directional {
         /** Ground that is part of the real terrain: a vertical run reaching the bottom of the area or at least
          *  min_thickness deep, and everything connected to it (so overhangs count, tree tops of leaf grass don't). */
         boolean[] support(int minThickness) {
-            boolean[] ground = new boolean[n];
+            if (supportGround == null) {
+                supportGround = new boolean[n];
+                supportList = new int[n];
+            }
+            boolean[] ground = supportGround;
+            int[] list = supportList;
             for (int i = 0; i < n; i++) {
                 ground[i] = ground(i);
             }
             boolean[] out = Smoother.supported(ground, h, l * w, minThickness);
-            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            // Only a supported block next to ground that isn't supported yet can start the spread. A block is
+            // marked before it is listed, so the list never holds more than n entries.
+            int size = 0;
             for (int i = 0; i < n; i++) {
-                if (out[i]) {
-                    queue.add(i);
+                if (out[i] && hasUnsupportedGroundNeighbour(i, ground, out)) {
+                    list[size++] = i;
                 }
             }
-            while (!queue.isEmpty()) {
-                int i = queue.poll();
+            for (int head = 0; head < size; head++) {
+                int i = list[head];
                 int x = i % w, z = (i / w) % l, y = i / (w * l);
                 for (int d = 0; d < 6; d++) {
                     int nx = x + Octants.DX[d], ny = y + Octants.DY[d], nz = z + Octants.DZ[d];
@@ -188,11 +260,26 @@ public final class Directional {
                     int j = at(nx, ny, nz);
                     if (ground[j] && !out[j]) {
                         out[j] = true;
-                        queue.add(j);
+                        list[size++] = j;
                     }
                 }
             }
             return out;
+        }
+
+        private boolean hasUnsupportedGroundNeighbour(int i, boolean[] ground, boolean[] out) {
+            int x = i % w, z = (i / w) % l, y = i / (w * l);
+            for (int d = 0; d < 6; d++) {
+                int nx = x + Octants.DX[d], ny = y + Octants.DY[d], nz = z + Octants.DZ[d];
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h || nz < 0 || nz >= l) {
+                    continue;
+                }
+                int j = at(nx, ny, nz);
+                if (ground[j] && !out[j]) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 
@@ -238,8 +325,14 @@ public final class Directional {
         }
 
         int world(int fx, int fy, int fz) {
-            int[] p = map(fx, fy, fz, w, h, l);
-            return (p[1] * l + p[2]) * w + p[0];
+            return switch (dir) {
+                case UP -> (fy * l + fz) * w + fx;
+                case DOWN -> ((h - 1 - fy) * l + fz) * w + fx;
+                case EAST -> (fx * l + fz) * w + fy;
+                case WEST -> (fx * l + fz) * w + (w - 1 - fy);
+                case SOUTH -> (fz * l + fy) * w + fx;
+                default -> (fz * l + (l - 1 - fy)) * w + fx;
+            };
         }
 
         int toWorld(int frameMask) {
@@ -316,11 +409,20 @@ public final class Directional {
      * table doesn't make terrain: a cut under water lets it flow, and a cut over or under an ore leaves a hole in a
      * cliff face. Outside the area nothing counts as built. Toti's 1.3.0 could give either block to a wall pass.
      *
-     * <p>A block with a plant on it (a block of the table's decor) belongs to no wall pass either. The tops pass
-     * applies the plants option to a plant on the block it changes: it removes the plant where it lowers the block, and
-     * with plants keep leaves the block alone. A wall or underside pass applies it to a plant in the cell beside the
-     * face it shapes. In 1.3.0 a wall pass looked only at the block beside the wall, so it could cut the block's top half and leave the
-     * plant floating with either option. Above the area there is no plant.
+     * <p>A block with a plant on it (a block of the table's decor) belongs to no wall pass either: a wall pass could
+     * cut the block's top half and leave the plant floating. The tops pass applies the plants option to a plant on the
+     * block it changes: it removes the plant where it lowers the block, and with plants keep leaves the block alone. A
+     * wall or underside pass applies it to a plant in the cell in front of the face it shapes. Above the area there is
+     * no plant.
+     *
+     * <p>A loose plant stands on nothing: it is a vine, or going down from it through plants, the first other block is
+     * air, or the plants reach the bottom of the area ({@link World#loosePlant}). It holds on to the blocks over it and
+     * beside it. A block with a loose plant under it belongs to no wall pass, as with something built under it. A
+     * block with a loose plant beside it belongs only to the wall pass that faces the plant, and with loose plants on
+     * two or more sides to none. The facing pass applies the plants option: with plants keep it leaves the block
+     * alone, and with plants remove, where it changes the block, it takes the plant and the plants that hang from it.
+     * No pass puts a piece into the air under a hanging plant, so a loose plant stays loose through every pass. A
+     * plant other than a vine that ends on anything other than air, such as the ground or water, isn't loose.
      */
     static byte[] owners(World world, Options opts) {
         int h = world.h, l = world.l, w = world.w, n = world.n;
@@ -376,6 +478,21 @@ public final class Directional {
                     }
                     boolean builtBelow = y > 0 && world.built(world.at(x, y - 1, z));
                     boolean plantOn = y + 1 < h && world.plant(world.at(x, y + 1, z));
+                    boolean looseUnder = y > 0 && world.loosePlant(world.at(x, y - 1, z));
+                    // The wall facing a loose plant on the block's side is the only one that may change it.
+                    int facingPlant = -1, loosePlants = 0;
+                    for (int dir = EAST; dir <= NORTH; dir++) {
+                        int wd = frames[dir].worldDirection();
+                        int nx = x + Octants.DX[wd], nz = z + Octants.DZ[wd];
+                        if (nx >= 0 && nx < w && nz >= 0 && nz < l
+                                && world.loosePlantOn(world.at(nx, y, nz), PLANT_SIDE[dir])) {
+                            facingPlant = dir;
+                            loosePlants++;
+                        }
+                    }
+                    if (loosePlants > 1) {
+                        continue;
+                    }
                     int mat = world.kind(i).material();
                     // Outward normal: down the occupancy gradient.
                     double gx = p[world.at(Math.max(x - 1, 0), y, z)] - p[world.at(Math.min(x + 1, w - 1), y, z)];
@@ -383,7 +500,8 @@ public final class Directional {
                     double gz = p[world.at(x, y, Math.max(z - 1, 0))] - p[world.at(x, y, Math.min(z + 1, l - 1))];
                     double best = Double.NEGATIVE_INFINITY;
                     for (int dir = 0; dir < 6; dir++) {
-                        if ((builtBelow || plantOn) && dir != UP && dir != DOWN) {
+                        if ((builtBelow || plantOn || looseUnder) && dir != UP && dir != DOWN
+                                || loosePlants == 1 && dir != facingPlant) {
                             continue;
                         }
                         int wd = frames[dir].worldDirection();
@@ -458,13 +576,14 @@ public final class Directional {
     // ---------------------------------------------------------------------------------------------------------
 
     static final class Totals {
-        int nodes, free, changed, plantsRemoved, sweeps;
+        int nodes, free, changed, sweeps;
         double before, after;
         final Map<String, Integer> pieces = new TreeMap<>();
 
         Smoother.Result result(World world) {
+            int plants = Smoother.plantsGone(world.original, world.blocks, state -> world.kinds.get(state).category());
             return new Smoother.Result(world.blocks, world.palette, new Smoother.Report(nodes, free, changed, pieces,
-                    plantsRemoved, Math.round(before * 10) / 10.0, Math.round(after * 10) / 10.0, sweeps));
+                    plants, Math.round(before * 10) / 10.0, Math.round(after * 10) / 10.0, sweeps));
         }
     }
 
@@ -474,7 +593,6 @@ public final class Directional {
         final Frame f;
         final Options opts;
         final boolean[] editable; // null, or per world block whether it may change
-        final boolean prototype; // the top-only smoother's ground rules (topmost surface only, vertical-run ground)
         final WorkBudget budget;
         final int cols;
         final int[] frameToWorld;
@@ -493,21 +611,20 @@ public final class Directional {
         int[][] lineNodes;    // nodes per line, highest first
         int[][] links;        // per node, per neighbour offset (dz, dx index): neighbour node or -1
 
-        Pass(World world, Frame f, Options opts, boolean[] editable, byte[] owner, boolean prototype,
+        Pass(World world, Frame f, Options opts, boolean[] editable, byte[] owner,
              WorkBudget budget) {
             this.budget = budget;
             this.world = world;
             this.f = f;
             this.opts = opts;
             this.editable = editable;
-            this.prototype = prototype;
             cols = f.fw * f.fl;
             int fn = cols * f.fh;
             frameToWorld = new int[fn];
             cat = new byte[fn];
             mat = new short[fn];
-            boolean[] ground = new boolean[fn];
-            boolean[] supported = prototype ? null : world.support(opts.minThickness);
+            isGround = new boolean[fn];
+            boolean[] supported = world.support(opts.minThickness);
             for (int fy = 0; fy < f.fh; fy++) {
                 for (int fz = 0; fz < f.fl; fz++) {
                     for (int fx = 0; fx < f.fw; fx++) {
@@ -516,21 +633,10 @@ public final class Directional {
                         frameToWorld[fi] = wi;
                         Table.Kind3 k = world.kind(wi);
                         int category = k.category();
-                        if (category == PIECE && prototype && fill(f.toFrame(k.mask())) == null) {
-                            category = OTHER; // the top-only smoother has no top slabs or upside-down stairs
-                        }
                         cat[fi] = (byte) category;
                         mat[fi] = (short) k.material();
-                        ground[fi] = category == TERRAIN || category == PIECE;
+                        isGround[fi] = (category == TERRAIN || category == PIECE) && supported[wi];
                     }
-                }
-            }
-            if (prototype) {
-                isGround = Smoother.supported(ground, f.fh, cols, opts.minThickness);
-            } else {
-                isGround = new boolean[fn];
-                for (int fi = 0; fi < fn; fi++) {
-                    isGround[fi] = ground[fi] && supported[frameToWorld[fi]];
                 }
             }
             findNodes(owner);
@@ -554,9 +660,6 @@ public final class Directional {
                     if (isGround[block(y, c)] && (y + 1 == f.fh || !isGround[block(y + 1, c)])) {
                         here.add(found.size());
                         found.add(new int[] {c, y});
-                        if (prototype) {
-                            break;
-                        }
                     }
                 }
                 lineNodes[c] = here.stream().mapToInt(Integer::intValue).toArray();
@@ -602,11 +705,21 @@ public final class Directional {
                 for (int q = 0; q < 4; q++) {
                     cur[k * 4 + q] = 2 * top + fill[q];
                 }
-                plantAbove[k] = f.dir == UP && top + 1 < f.fh && cat[block(top + 1, c)] == DECOR;
-                // A shape that empties a quadrant empties it down to the bottom, where a lantern hangs from the block.
-                // Below the area nothing counts as built.
-                builtBelow[k] = f.dir == UP && top > 0 && cat[block(top - 1, c)] == OTHER;
-                mayAdd[k] = prototype ? ADD_ANY : top + 1 < f.fh ? roomFor(frameToWorld[block(top + 1, c)]) : ADD_NONE;
+                // The plant that goes where the block changes: on the tops, a plant on the block; on walls and
+                // undersides, a loose plant in front of the face, which hangs from it.
+                plantAbove[k] = top + 1 < f.fh && cat[block(top + 1, c)] == DECOR
+                        && (f.dir == UP || world.loosePlant(frameToWorld[block(top + 1, c)]));
+                // A shape that empties a quadrant empties it down to the bottom, where a lantern or a loose plant hangs
+                // from the block. Below the area nothing counts as built.
+                builtBelow[k] = f.dir == UP && top > 0
+                        && (cat[block(top - 1, c)] == OTHER || world.loosePlant(frameToWorld[block(top - 1, c)]));
+                mayAdd[k] = top + 1 < f.fh ? roomFor(frameToWorld[block(top + 1, c)]) : ADD_NONE;
+                // Nothing goes into the air under a hanging plant: with a piece under it, the plant would count as
+                // standing, and a later pass or smoothing could cut the block it hangs from.
+                if (top + 1 < f.fh && cat[block(top + 1, c)] == AIR
+                        && aboveInWorld(frameToWorld[block(top + 1, c)], DECOR) >= 0) {
+                    mayAdd[k] = ADD_NONE;
+                }
                 if ("keep".equals(opts.plants) && top + 1 < f.fh && cat[block(top + 1, c)] == DECOR) {
                     status[k] = FIXED;
                 }
@@ -615,7 +728,7 @@ public final class Directional {
                     status[k] = FIXED;
                 }
                 int wi = frameToWorld[sb];
-                if (owner != null && owner[wi] != f.dir) {
+                if (owner[wi] != f.dir) {
                     status[k] = FIXED;
                 }
                 if (editable != null && (!editable[wi] || top + 1 < f.fh && !editable[frameToWorld[block(top + 1, c)]])) {
@@ -625,6 +738,9 @@ public final class Directional {
                     int plantTop = plantTop(c, top);
                     if (plantTop >= 0 && !editable[plantTop]) {
                         status[k] = FIXED; // a change would take away the top half of a plant outside the mask
+                    }
+                    if (f.dir != UP && plantAbove[k] && !mayTakeHanging(frameToWorld[block(top + 1, c)])) {
+                        status[k] = FIXED; // a change would take away plants hanging outside the mask
                     }
                 }
             }
@@ -1006,13 +1122,12 @@ public final class Directional {
             solve();
             int air = world.state("minecraft:air");
             int[] before = world.blocks.clone();
-            int changedNodes = 0, plantsRemoved = 0;
+            int changedNodes = 0;
             for (int k = 0; k < count; k++) {
                 int ch = choice[k];
                 if (ch < 0 || ch == currentChoice[k]) {
                     continue;
                 }
-                changedNodes++;
                 Config config = configs.get(ch);
                 Table.Material material = world.table.materials.get(this.material[k]);
                 int c = line[k], top = s[k];
@@ -1021,6 +1136,17 @@ public final class Directional {
                 String original = world.palette.get(before[surface]);
                 int lowerMask = f.toWorld(mask(lowerFill(config.d())));
                 int upperMask = f.toWorld(mask(upperFill(config.d())));
+                // A loose plant in front of a wall or underside goes with the plants hanging from it, as they are now.
+                // If one of those may not change, the block stays.
+                int hanging = 0;
+                if (f.dir != UP && plantAbove[k] && (upperMask != 0 || lowerMask != Octants.FULL)) {
+                    int plant = frameToWorld[block(top + 1, c)];
+                    if (!mayTakeHanging(plant)) {
+                        continue;
+                    }
+                    hanging = world.hangingUnder(plant);
+                }
+                changedNodes++;
                 if (lowerMask == Octants.FULL) {
                     if (!surfaceIsTerrain) {
                         world.blocks[surface] = world.state(material.fullState);
@@ -1045,20 +1171,23 @@ public final class Directional {
                     if (upperMask == 0) {
                         if (plantAbove[k] && lowerMask != Octants.FULL) {
                             world.blocks[above] = air;
-                            plantsRemoved++;
                             if (plantTop >= 0) {
                                 world.blocks[plantTop] = air; // the top half of a tall plant
                             }
                         }
                     } else {
-                        if (cat[block(top + 1, c)] == DECOR) {
-                            plantsRemoved++;
-                            if (plantTop >= 0) {
-                                world.blocks[plantTop] = air;
-                            }
+                        // cat holds the blocks as they were before this pass, as mayAdd was decided on them. A plant
+                        // cell that an earlier node of this pass emptied (the top half of the plant it took) still
+                        // counts as a plant here, so the plant above it goes too, and the piece put in its place
+                        // never has a hanging plant straight over it: nothing goes under a hanging plant.
+                        if (cat[block(top + 1, c)] == DECOR && plantTop >= 0) {
+                            world.blocks[plantTop] = air;
                         }
                         world.blocks[above] = world.state(material.shapes.get(upperMask));
                         totals.pieces.merge(material.name + " " + Octants.kindName(upperMask), 1, Integer::sum);
+                    }
+                    for (int j = 1; j <= hanging; j++) {
+                        world.blocks[above - j * world.w * world.l] = air;
                     }
                 }
             }
@@ -1070,7 +1199,6 @@ public final class Directional {
             totals.nodes += columns;
             totals.free += freeNodes;
             totals.changed += changedNodes;
-            totals.plantsRemoved += plantsRemoved;
             totals.before += energyBefore;
             totals.after += energyAfter;
             totals.sweeps = Math.max(totals.sweeps, sweeps);
@@ -1093,6 +1221,20 @@ public final class Directional {
                 return top + 2 < f.fh && cat[block(top + 2, c)] == DECOR ? frameToWorld[block(top + 2, c)] : -1;
             }
             return aboveInWorld(frameToWorld[block(top + 1, c)], DECOR);
+        }
+
+        /** Whether the plants hanging from plant i, as the blocks are now, may all be taken away. */
+        boolean mayTakeHanging(int i) {
+            if (editable == null) {
+                return true;
+            }
+            int hanging = world.hangingUnder(i);
+            for (int j = 1; j <= hanging; j++) {
+                if (!editable[i - j * world.w * world.l]) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /** The world block above i if it has the given category, else -1. */

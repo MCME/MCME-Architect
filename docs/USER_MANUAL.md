@@ -1,6 +1,6 @@
 # MCME-Architect — User Manual
 
-For builders, staff and server admins of MCME-Architect 3.4.0 on Paper 26.2. For the architecture, building, testing
+For builders, staff and server admins of MCME-Architect 3.4.1 on Paper 26.2. For the architecture, building, testing
 and releasing, see the [Developer Manual](DEV_MANUAL.md).
 
 ## Contents
@@ -243,7 +243,7 @@ When it is off, `/inv` answers `Custom build inventories are not enabled in this
 
 - `/inv search` opens the saved inventories, because every word that starts with `s` or `c` does. Search with
   `/inv b s:<text>`. The letters are case-sensitive: `/inv B` is refused.
-- `/inv i` answers `Not implemented yet!`: no command opens item inventories in 3.4.0.
+- `/inv i` answers `Not implemented yet!`: no command opens item inventories in 3.4.1.
 
 #### Using the window
 
@@ -321,7 +321,7 @@ builders take from it.
 
 **Good to know**
 
-- In 3.4.0 every saved inventory is public: everyone who can use `/inv` can open it and take from it. The file says
+- In 3.4.1 every saved inventory is public: everyone who can use `/inv` can open it and take from it. The file says
   `isPrivate: true`, which Architect reads the other way round.
 - A saved inventory's name may not contain `/` or `\`: such a name is refused with `Invalid name. A name may not
   contain / or \.` Otherwise `/inv create` answers `Inventory saved.`, even when saving failed; check the window.
@@ -355,7 +355,7 @@ A private set is only hidden: `/get list` shows it to its owner alone, but anyon
 **Limits**
 
 - A player can have at most 11 private sets; the twelfth is refused.
-- In 3.4.0, private sets can be lost once their owner has been offline for about 14 hours: the next save of the set
+- In 3.4.1, private sets can be lost once their owner has been offline for about 14 hours: the next save of the set
   file leaves them out, and after the next restart they are gone. Use a public set
   for anything you want to keep.
 - Set names are case-sensitive, but `list`, `armor` and `help` cannot be used as set names in any case (`List` and
@@ -466,7 +466,7 @@ This part is for staff and for the server admin. The blocks of each pack live in
 them with a git repository.
 
 > [!WARNING]
-> In 3.4.0, two editor paths write values that Bukkit cannot read back. The whole tab file then fails to load, and all
+> In 3.4.1, two editor paths write values that Bukkit cannot read back. The whole tab file then fails to load, and all
 > its blocks disappear from the build inventory, although the editor reports the save and `Inventory reload done!`.
 >
 > - **Changing the item during an edit.** At `To change the inventory item hold in main hand a new item and type 'ok'`,
@@ -638,7 +638,7 @@ E4  E3  E2  E1  E0     J1  J2  J3  J4
 - A file with a YAML error is skipped as a whole, and Architect's log names it. Single skipped entries (unknown type,
   duplicate key, invalid state) are only reported at debug level 2: run `/architect dev 2` and `/architect dev`, then
   `/inv reload`, to see them in chat.
-- These types cannot be loaded in 3.4.0, so their entries are skipped: `OPEN_HALF_DOOR`, `BRANCH_TWIGS_UPPER`,
+- These types cannot be loaded in 3.4.1, so their entries are skipped: `OPEN_HALF_DOOR`, `BRANCH_TWIGS_UPPER`,
   `BRANCH_TWIGS_LOWER`, `BRANCH_TWIGS_UPPER_EIGHT_DIRECTIONS` and `BRANCH_TWIGS_LOWER_EIGHT_DIRECTIONS`.
   `MATCH_ORIENTATION` behaves like `FOUR_DIRECTIONS`, and `MOB_SPAWNER_BLOCK` places nothing.
 - An item's id is `<pack>/<key>`. Renaming a key or a pack folder makes the existing items of it outdated.
@@ -731,7 +731,7 @@ bundle.
 |---|---|---|---|---|
 | Oak, spruce, birch, jungle, acacia, dark oak or iron door | `Half` | Right-click a block: only the lower half of the door is placed, turned the way you look. | `architect.place.halfDoor` | `modules.specialBlocks.halfDoors` |
 | Red bed | `Half` | Right-click a block: one half of a bed is placed, turned the way you look. You get the foot, or the head if the name ends in `(head)`. | `architect.place.halfBed` | `modules.specialBlocks.halfBeds` |
-| Redstone torch | `Unlit` | Right-click a block: a redstone torch is placed on the face you clicked. In 3.4.0 it comes out lit, despite the key word; set `lit=false` with the stick. | `architect.place.torch` | `modules.specialBlocks.redstoneTorch` |
+| Redstone torch | `Unlit` | Right-click a block: a redstone torch is placed on the face you clicked. In 3.4.1 it comes out lit, despite the key word; set `lit=false` with the stick. | `architect.place.torch` | `modules.specialBlocks.redstoneTorch` |
 | Wheat, melon seeds, pumpkin seeds, brown or red mushroom, cactus, rose bush, dead bush, nether wart or lily pad | `Placeable` | Right-click a block: the plant is placed without the soil or water it needs. Right-click a crop of the same kind to lower its growth stage by one instead; below the lowest it starts again at the highest. | `architect.place.plant` | `modules.specialBlocks.plants` |
 | Piston | `Table` or `Wheel` | Place it: you get a sticky piston head on its own, facing you. | `architect.place.pistonExtension` | `modules.specialBlocks.pistonExtenstions` (spelt this way) |
 | Furnace | `Burning` | Place it: you get a lit furnace that faces you and stays lit. | `architect.place.burningFurnace` | `modules.specialBlocks.burningFurnace` |
@@ -1068,7 +1068,7 @@ Three switches take items, or their powers, away. On a new install all three are
 **Good to know**
 
 - `modules.protection.blockOpItems` is read from the server's first world only, and then applies in every world.
-- The world setting `allowedEnchantments` has no effect in 3.4.0: its names never match, so every enchantment is
+- The world setting `allowedEnchantments` has no effect in 3.4.1: its names never match, so every enchantment is
   removed. Enchanted books keep the enchantments stored in them.
 
 ---
@@ -1209,7 +1209,7 @@ banner. `architect.bannerEditor.save` (Artist bundle) to save. You may delete yo
 
 **Good to know**
 
-- Orientation, the starting mode, does nothing in 3.4.0: the stick cannot turn a banner.
+- Orientation, the starting mode, does nothing in 3.4.1: the stick cannot turn a banner.
 - The pattern number stays set. After a remove, the patterns above it move down one number.
 - Any word works as a mode if its first letter fits: `/banner colour` selects colour mode.
 - Your mode and pattern number are forgotten when the server restarts.
@@ -1602,7 +1602,7 @@ resends just that block. Only you get these updates. Clicks with the stick and t
 | Command | What it does |
 |---|---|
 | `/chunkupdate auto <world>\|-default [true\|false]` | Turns automatic updates on (`true`) or off (anything else, or nothing) in a world, or in `defaultWorldConfig.yml`. It takes effect at once. |
-| `/chunkupdate [radius]` | Does nothing in 3.4.0; it answers "Manual chunk updates are not available. Rejoin to reload your chunks." |
+| `/chunkupdate [radius]` | Does nothing in 3.4.1; it answers "Manual chunk updates are not available. Rejoin to reload your chunks." |
 
 **Permissions:** `architect.chunkupdate` (Artist bundle) for `/chunkupdate`. `/chunkupdate auto` also needs
 `architect.chunkupdate.auto`, which is in no bundle and defaults to op, so only ops have it unless you grant it.
@@ -1700,7 +1700,7 @@ New players start with automatic switching on, client type `vanilla`, variant `l
 
 1. **Pack:** your region's pack, or the one you loaded.
 2. **Client type:** yours, if the pack has it. Otherwise the first client type the pack lists.
-3. **Resolution:** `16px`, or else the first one listed. 3.4.0 has no command to change the resolution.
+3. **Resolution:** `16px`, or else the first one listed. 3.4.1 has no command to change the resolution.
 4. **Variant:** yours, if the pack has it. Otherwise the first one listed.
 5. **Version:** the newest version of the pack that is not newer than your Minecraft version. A client older than all
    of them gets the oldest. Architect reads your version from your connection, or from ViaVersion when the server has
@@ -1748,10 +1748,10 @@ To make a region:
 
 | Command | What it does |
 |---|---|
-| `/rp list [filter]` | Lists the regions, or those whose name contains `filter`. Click a name to edit that region. |
+| `/rp list [filter] [page]` | Lists the regions, or those whose name contains `filter`. Click a name to open its editor. When there is nothing to list, it says why. |
 | `/rp create <name>` | Makes a region from your WorldEdit selection and opens the editor. |
 | `/rp edit <name>` | Opens the editor for a region. |
-| `/rp remove <name>` | Deletes a region. It gives no reply when it worked. |
+| `/rp remove <name>` | Deletes a region, and says `Removed RP region <name>.` If it says that the file couldn't be deleted, the region comes back at the next restart or reload. |
 
 In the editor, type these words in chat, without a `/`. What you type there does not reach public chat.
 
@@ -1771,19 +1771,23 @@ In the editor, type these words in chat, without a `/`. What you type there does
 Every change is saved at once and redrawn on the web map (see [Map layers](#map-layers)). The point and height commands
 work on polygonal regions only. The editor closes by itself after 2 minutes without input.
 
-**Permission:** `architect.resourcePackAdmin` (Head Designer bundle; it includes `architect.resourcePackSwitcher`), in
-a world where `/rp` is switched on. The server needs WorldEdit.
+**Permission:** `architect.resourcePackRegions` for `list`, `create` and `edit`, and
+`architect.resourcePackRegions.delete` for `remove`, which includes the first one. The Head Designer bundle has both,
+through `architect.resourcePackAdmin`. To let others edit regions, give them the first one by hand. The commands work in
+a world where `/rp` is switched on, and the server needs WorldEdit.
 
 **Good to know**
 
 - Regions switch every player who has automatic switching on, in every world, whatever their permissions. Leaving all
   regions keeps the pack you have.
+- A change can't be undone, but Architect's log has a line for every region that is made, changed or deleted: who did
+  it, and the old and new values. `Steve changed RP region Edoras: weight 3 -> 5` is one. To put a region back, type the
+  old values in the editor, or put them in `regions/<name>.reg` and run `/architect reload`.
 - A new region has weight 0 and no pack, so it does nothing until you set `rp`. Give overlapping regions different
   weights: when weights are equal, it is not defined which region wins.
 - A polygon made with `/rp create` starts at Y 0, so it misses anything below that: use `setminy` for deep builds.
   `setborder` keeps the heights of your selection.
 - Region names are case-sensitive, and `create`, `edit` and `remove` must be typed in lower case.
-- `/rp list` only ever shows its first page. In a long list, add a filter word.
 
 ### Releasing a pack
 
@@ -1951,8 +1955,10 @@ world. `/rp check`, the release commands and region switching keep working.
 
 **Good to know**
 
-- After `/architect reload`, regions come back after about 10 seconds.
-- Each region is a file: `plugins/MCME-Architect/regions/<name>.reg`.
+- After a restart or `/architect reload`, regions come back after about 10 seconds. Until then `/rp list`, `/rp edit` and
+  `/rp remove` answer `The RP regions are still being loaded. Try again in a few seconds.` Players keep the pack they have.
+- Each region is a file: `plugins/MCME-Architect/regions/<name>.reg`. When a file is damaged, its region isn't loaded, and
+  Architect's log names the file.
 - Error replies of `/rp` point to Architect's own log, in `plugins/MCME-Architect/logs/`.
 
 ---
@@ -2024,7 +2030,7 @@ hex box that overrides the sliders. `Show` shows the new colour in the window on
 `Copy from biome…` takes the colour from another biome, vanilla biomes included. `Clear` removes the value, so the
 default or the climate's colour applies.
 
-**Music, sounds and particles** are edited as raw JSON in 3.4.0. The JSON editor shows the live value in a text box.
+**Music, sounds and particles** are edited as raw JSON in 3.4.1. The JSON editor shows the live value in a text box.
 The game checks your JSON when you click `Apply`, and `Clear` removes the value. In the Audio & particles section,
 `Copy from biome…` copies the music and sounds, the particles, or both, from another biome, such as
 `minecraft:basalt_deltas`. Values that biome leaves unset are removed here too.
@@ -2225,13 +2231,24 @@ world** until an admin switches it on for that world (see [Setting up smoothing]
 
 | | |
 |---|---|
-| `/sls brush 6` | Hold a feather, a bone or any other item that is not a block, and not your WorldEdit wand or navigation wand. Right-click terrain to smooth everything within 6 blocks. |
+| `/sls brush 6` | Hold a feather, a bone or any other item that is not a block, and not your WorldEdit wand, navigation wand or far wand. Right-click terrain to smooth everything within 6 blocks. |
 | `/sls selection` | Smooths your WorldEdit selection (`//wand`). Select the terrain plus a little air above it. |
 | `/sls area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]` | Smooths a box by its corners, in any world, without being there. For trusted staff. |
 | `//undo` | Takes back the last brush click, selection or area. On FastAsyncWorldEdit, undo an area from inside the world it changed. |
 | `//mask` | Works with the brush as usual: `//mask stone` smooths only stone. |
+| `/tool none` | With the brush's item in your hand: takes the brush off that item. On FastAsyncWorldEdit this needs the WorldEdit node `worldedit.tool.none`. |
 
 You do not need `//perf`: the pieces are placed without block updates, so they keep their shape.
+
+After `/sls selection`, the reply looks like this:
+
+```text
+Smoothed 186 of 1204 surfaces, 243 blocks: 88 slabs, 37 stairs, 12 top slabs, 41 vertical slabs, 15 plant blocks removed [Mordor pack] (612 ms). //undo reverts it.
+```
+
+It says how many surfaces changed, of those that could, how many blocks that took, which pieces were placed, and which
+pack and how long it took. A vine of five blocks counts as five plant blocks. With `surfaces top` it counts columns
+instead of surfaces.
 
 If a command answers that you have no permission, ask an admin for the node it needs (see [Permissions for
 smoothing](#permissions-for-smoothing)).
@@ -2239,7 +2256,8 @@ smoothing](#permissions-for-smoothing)).
 ### What smoothing changes
 
 - **Terrain blocks and their pieces.** By default that means the blocks that your pack's build inventory keeps under
-  its `Terra` category. Smoothing places the slabs, stairs and vertical slabs that go with them, and removes blocks
+  its `Terra` category: the `Terra` tab of the inventory (see [The build inventory](#the-build-inventory)), which holds
+  the pack's terrain blocks. Smoothing places the slabs, stairs and vertical slabs that go with them, and removes blocks
   where it cuts into the ground.
 - **Air and plants next to them.** Grass and flowers on ground that changes are removed, unless you set
   `plants keep`.
@@ -2253,8 +2271,28 @@ smoothing](#permissions-for-smoothing)).
   not as built: they are smoothed like the terrain, and do not keep the block under them as it is. Something fixed to
   the side of a terrain block, such as a ladder or a sign, is not protected this way: part of that side can still be
   cut away.
-- **Plants that hang under a block or grow on its side are not protected the same way.** This covers vines and weeping
-  vines. Smoothing a cliff can leave them floating. `//undo` reverts that smoothing, and selecting less avoids them.
+- **Vines and other hanging plants keep the blocks they hang from.** A vine always hangs, also where it reaches the
+  ground. Any other plant hangs when it ends in the air, such as weeping vines under an overhang. To tell, go down from
+  the plant through the plant blocks under it. If you reach air, it hangs. If you reach the ground, water or any other
+  block, it stands, as grass does, and the blocks beside it are smoothed as usual. A plant that hangs down past what
+  smoothing reads (5 blocks below your selection or brush at the default settings) hangs too. With `surfaces top`
+  nothing below a selection is read, so a plant on its lowest layer is often just grass. There a plant that isn't a vine
+  hangs only if at least 3 blocks of it are read.
+
+  Around a hanging plant:
+  - The blocks beside it keep their shape. Of a vine, only the blocks it is on count. The block above it keeps its bottom, and only its top can be smoothed.
+    Where a top is cut, the block under that top can take the top's material, so the ground keeps its colour. Its
+    shape stays.
+  - No slab or stair goes into the air under it.
+  - The one exception is the face the plant is on. There `plants` decides. With `plants keep` the block stays. With
+    `plants remove` the block is smoothed and the plant goes. The plant block right above it goes too, and so do the
+    plants that hang below it, down to one that is attached to a block of its own. A vine is attached only to a full
+    side, as in the game, so a slab beside it doesn't hold it. On a cliff full of vines most of them can go, as the rock
+    behind them is smoothed. Use `plants keep` where the vines matter more than the rock behind them.
+
+  So a hanging plant stays where the block it hangs on is not smoothed, and where you set `plants keep`. It also stays
+  where its block only becomes a full block. If part of what would go is outside your selection or brush, the plant
+  stays, and so does its block.
 
 > [!WARNING]
 > **Buildings made of terrain blocks get smoothed too.** Smoothing does not know what a block is part of. A wall or a
@@ -2266,86 +2304,109 @@ smoothing](#permissions-for-smoothing)).
 
 ### Which pack it uses
 
-Smoothing places the pieces of the pack the terrain is built in: the pack of the RP region you are working in. The
-same block looks different in each pack, so each pack has its own table of which block goes with which piece. After a
-smoothing, the reply shows the pack it used, for example `[Mordor]`.
+Smoothing places the pieces of the pack the terrain is built in: the pack of the RP region you are working in. An RP
+region (resource pack region) is an area that staff have given a pack, so that players who walk in get that pack (see
+[Resource pack regions](#resource-pack-regions)). The same block looks different in each pack, so each pack has its
+own table: a list of which piece goes with which block. Architect builds it from the pack. After a selection or an
+area, the reply shows the pack it used, for example `[Mordor pack]`. After a brush click it shows `[Mordor]`, or
+nothing when it fell back to the default pack.
 
 - **Outside every RP region**, it uses your own pack, and then the default pack (`defaultPack`, `Human` unless the
   admin changed it).
 - **The brush** uses the pack at the block you click.
 - **A selection or an area** uses one pack. If it covers more than one pack, it is refused before anything is read, and
   the reply names the packs it found: `This selection covers more than one pack (Human, Mordor). Pick one with /sls
-  pack <name>, or select less.` Name a pack to go ahead, with `/sls pack <name>` or the pack argument of `area`. The
-  check counts every RP region whose box meets the selection, also one inside it, such as a cave region in the middle
-  of a tall selection. Weights are respected as for players: where a heavier region that is a box holds a region's
-  whole part of the selection, that region does not count, so a selection wholly inside a cave region of weight 5 is
-  not refused for the mountain region of weight 1 around it. Regions of equal weight both count. A region that is not
-  a box (a cylinder, a polygon) counts by the box around it, so next to one a selection can be refused although it
-  stays clear of the region itself: name a pack then. Where no region is, the pack that applies there counts too (your
-  own, or the default), looked at on the corners of the selection, at points at most 16 blocks apart between them on
-  its lowest and highest layers, and at its centre.
+  pack <name>, or select less.` For an area it reads `This area covers more than one pack (Human, Mordor). Name one
+  after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or smooth less.` Name a pack to go ahead,
+  with `/sls pack <name>` or the pack argument of `area`. The check counts every RP region whose box meets the
+  selection, also one inside it, such as a cave region in the middle of a tall selection. Weights are respected as for
+  players: where a heavier region that is a box holds a region's whole part of the selection, that region does not
+  count, so a selection wholly inside a cave region of weight 5 is not refused for the mountain region of weight 1
+  around it. Regions of equal weight both count. A region that is not a box (a cylinder, a polygon) counts by the box
+  around it, so next to one a selection can be refused although it stays clear of the region itself: name a pack
+  then. Where no region is, the pack that applies there counts too (your own, or the default), looked at on the
+  corners of the selection, at points at most 16 blocks apart between them on its lowest and highest layers, and at
+  its centre.
 - `/sls pack Mordor` uses Mordor's blocks for your selections, areas and brush wherever you are. `/sls pack auto` goes
   back to following the RP region. `/sls pack` alone shows what applies where you stand.
 - `/sls packs` lists the packs and the state of each one's table.
 - The first time anyone smooths in a pack's region after a restart, you may see `Reading the Mordor pack (region) for
-  the first time; try again in a few seconds.` once, while it reads that pack. Where smoothing is on, the default pack is read in the background after every start.
+  the first time; /sls packs shows when it is ready.` once, while it reads that pack. Where smoothing is on, the
+  default pack is read in the background after every start. After `/architect reload`, a pack that was ready stays
+  ready. It is read again only if its inventory, its zip, its address or the settings that shape its table changed,
+  and its old table is used until then.
 
 ### Good to know
 
+**What is safe**
+
 - **Terrain blocks only, unless you ask.** Other blocks that have slabs and stairs of their own, such as bricks, roof
   tiles or a rock that a pack keeps under another category, are left alone. `/sls set blocks all` smooths those too,
-  with your brush, selections and areas. It needs the permission `architect.slabSmooth.allBlocks`, which `architect.slabSmooth`
-  does not include. When an edit finds nothing to do but such a block is nearby, the reply says so, if you may use
-  `blocks all`.
-- **Repeated passes smooth more.** Brushing the same spot again and again slowly flattens it, like WorldEdit's smooth
-  brush.
-- **What it can do depends on the block.** A block with vertical slabs, stairs and top slabs in the inventory gets its
-  cliffs and overhangs smoothed. A block with only a slab (such as grass in RP-Human) gets only its tops smoothed. A
-  block with no pieces at all is left alone.
+  with your brush, selections and areas. It needs the permission `architect.slabSmooth.allBlocks`, which
+  `architect.slabSmooth` does not include. When an edit finds nothing to do but such a block is nearby, the reply says
+  so, if you may use `blocks all`. Without the permission, `blocks all` has no effect. While your settings say
+  `blocks all`, the reply after a selection or an area then ends with `blocks all needs a permission of its own, so
+  only terrain was smoothed.`, and `/sls options` shows `blocks=all (needs a permission; terrain is used)`, or
+  `blocks=all* (needs a permission; terrain is used)` where the server's default is `terrain`.
 - **Sharp edges stay sharp.** The edge between a flat top and a cliff of 3 or more blocks (`cliff 6` half blocks) is
   left alone.
 - **Tight crevices stay open.** Nothing is placed into a gap that is 1 block wide, except a plain slab on its floor.
+- **At the lower edge of a selection**, a cut top may sit on a block that keeps its own top colour. That is expected:
+  nothing outside the selection changes.
+- **Changes made while it runs are left alone.** Smoothing reads the area, works out the result, and then writes it.
+  Blocks that you or someone else changed in between are not overwritten, and the reply says how many. Each block is
+  checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
+  writes the edit can still be overwritten, and is then part of that smoothing's `//undo`. On plain WorldEdit nothing
+  comes between.
+- **It never smooths land that has not been generated.** A selection or box that reaches such land is refused, and
+  nothing in it is generated. While a smoothing runs, the server keeps the land up to two chunks around the area
+  loaded, as it would around a player standing there. Where that strip reaches land that has not been generated, the
+  server generates the strip, as it would for the player.
+
+**The limits**
+
+- **What it can do depends on the block.** A block with vertical slabs, stairs and top slabs in the inventory gets its
+  cliffs and overhangs smoothed. A block with only a slab (such as grass in RP-Human) gets only its tops smoothed. A
+  block with no pieces at all is left alone.
+- **Repeated passes smooth more.** Brushing the same spot again and again slowly flattens it, like WorldEdit's smooth
+  brush.
 - **The brush is a sphere** with `surfaces all`, so working on a cliff face does not touch the top of the cliff. With
   `surfaces top` it is a cylinder of the same radius that reaches its radius plus 8 blocks above and below your click
   (20 at radius 12). It smooths the top it finds in each column, so under an overhang it can reshape the overhang's top
   above your click.
 - **A selection with `surfaces top`** must be a box, a polygon or a cylinder. Other shapes are refused with `With
   surfaces top, select a box, polygon or cylinder.`
-- **At the lower edge of a selection**, a cut top may sit on a block that keeps its own top colour. That is expected:
-  nothing outside the selection changes.
 - **One smoothing at a time on the whole server.** A selection or area that starts while another runs is told `Another
-  smoothing is running; try again in a moment.` A big one takes a few seconds; the reply tells you when it is done.
-- **Changes made while it runs are left alone.** Smoothing reads the area, works out the result, and then writes it.
-  Blocks that you or someone else changed in between are not overwritten, and the reply says how many. Each block is
-  checked just before it is set. On FastAsyncWorldEdit, a block placed after its check and before FastAsyncWorldEdit
-  writes the edit can still be overwritten, and is then part of that smoothing's `//undo`. On plain WorldEdit nothing
-  comes between.
-- **A smoothing is dropped** if you leave the world (for a selection) or the server before it writes, because you could
-  not undo it. Nothing changes then.
+  smoothing is running; try again in a moment.` A job over 4,096 columns (with the margin) says `Smoothing <n>
+  columns...` when it starts, and a big one takes a few seconds; the reply tells you when it is done.
+- **The console** can run only `/sls help`, `/sls packs` and `/sls packs rebuild`. `area` is for players, because
+  console edits have no `//undo`.
+
+**Undo**
+
 - **Every smoothing is one `//undo` step**, also when it stopped at your WorldEdit block limit (`Too many blocks for
   your WorldEdit limit; partly done, //undo reverts it.`). FastAsyncWorldEdit keeps the undo history per world: undo an
   area from inside the world it changed, even when you ran `/sls area` from another one. On plain WorldEdit the history
   is per player, so `//undo` works from any world.
-- **It never generates the land it smooths.** A selection or box that reaches land that has not been generated is
-  refused, and nothing is generated for it. While a smoothing runs, the server loads the land up to two chunks around
-  the area, as it would around a player standing there: next to land that has not been generated, it generates that
-  strip.
-- **Wrong pieces?** If a block gets pieces that do not belong to it, tell an admin which block and which piece. They
-  can correct it in the config (see [Packs, tables and downloads](#packs-tables-and-downloads)).
-- **The console** can run only `/sls help`, `/sls packs` and `/sls packs rebuild`. `area` is for players, because
-  console edits have no `//undo`.
+- **A smoothing is dropped** if you leave the world (for a selection) or the server before it writes, because you could
+  not undo it. Nothing changes then.
+- **Wrong pieces?** `//undo` takes them back. If a block gets pieces that do not belong to it, tell an admin which
+  block and which piece. They can correct it in the config (see [Packs, tables and downloads](#packs-tables-and-downloads)).
 
 ### Your smoothing settings
 
 `/sls set <name> <value>` changes your own settings. They apply to your selections, areas and brush right away.
-`/sls options` shows them (a `*` marks a changed one), and `/sls reset` goes back to the defaults and to the automatic
-pack. Your settings are forgotten when the server restarts, and at `/architect reload`.
+`/sls options` shows them. Its reply says `(* = changed)`, and a `*` marks a value that is not the server's default.
+`/sls reset` goes back to the defaults and to the automatic pack. Your settings and the pack you named are forgotten
+when the server restarts, not at `/architect reload`. After a reload they stay, on top of the new defaults: a value
+you set stays yours, also when it now equals the default and so shows no `*`. A pack you named that is gone after the
+reload goes back to automatic.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `surfaces` | `all` | `top`: only tops, no walls or overhangs. |
 | `mode` | `both` | `cut`: only remove blocks, never add. `fill`: only add. |
-| `plants` | `remove` | `keep`: leave every spot that has a plant on it alone. |
+| `plants` | `remove` | `keep`: leave alone every spot that has a plant on it, and every face that has a hanging plant in front of it. |
 | `blocks` | `terrain` | `all`: also smooth blocks outside the terrain category that have slabs or stairs of their own. Needs `architect.slabSmooth.allBlocks`. |
 | `band` | `2` | How far the surface may move, in half blocks, 0 to 4 (1 is more careful). |
 | `sigma` | `1.5` | How widely it smooths, in blocks, 0 to 8. Bigger gives broader, gentler shapes. |
@@ -2368,7 +2429,7 @@ The rows from `cost_fill` on are for fine tuning. Leave them alone unless an adm
 |---|---|---|
 | `/sls help` | Lists what you may use. | `architect.slabSmooth` |
 | `/sls selection` | Smooths your WorldEdit selection. | `architect.slabSmooth.selection` |
-| `/sls brush [radius]` | Binds the smoothing brush to the item in your hand, which must not be a block or your WorldEdit wand or navigation wand. Radius 1 to `brush.maxRadius` (12), default 5. WorldEdit checks the node at every click, so taking it away also stops a brush that is already bound. | `architect.slabSmooth.brush` |
+| `/sls brush [radius]` | Binds the smoothing brush to the item in your hand, which must not be a block or your WorldEdit wand, navigation wand or far wand. Radius 1 to `brush.maxRadius` (12), default 5. WorldEdit checks the node at every click, so taking it away also stops a brush that is already bound. | `architect.slabSmooth.brush` |
 | `/sls area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]` | Smooths a box by its corners, in the world you name or your own. It writes to that world wherever you stand. On FastAsyncWorldEdit, `//undo` it from inside that world. | `architect.slabSmooth.area` |
 | `/sls set <name> <value>` | Changes one of your settings. | `architect.slabSmooth` |
 | `/sls options`, `/sls reset` | Shows your settings; goes back to the defaults. | `architect.slabSmooth` |
@@ -2378,6 +2439,9 @@ The rows from `cost_fill` on are for fine tuning. Leave them alone unless an adm
 
 Tab completion and `/sls help` show only what you may use. Selections, areas and the brush also need the module switch
 of the world they work in; `set`, `options`, `reset`, `pack` and `packs` work in any world.
+
+**Tip for `/sls area`:** give the box only the height that the terrain needs, from a little below its lowest ground to
+a little above its highest. A box that is less tall is read and smoothed faster.
 
 ### Setting up smoothing
 
@@ -2402,22 +2466,34 @@ modules:
   in the next tick. Right after a start or a reload, and in a world loaded since, the first click can answer `SlabSmooth
   is still checking this world; click again.` and change nothing; the next click works. One tick after a start or a
   reload, every loaded world's switch has been read.
-- A server where no world has the switch on starts no thread, reads no pack and downloads nothing.
-- `/architect reload` reads the switches and the `slabSmooth` section of `config.yml` again, and **resets every
-  player's `/sls` settings and chosen pack**. A smoothing that is running finishes with the settings it started with.
+- A server where no world has the switch on starts no thread, reads no pack and downloads nothing, until an admin runs
+  `/sls packs rebuild`. That command works whatever the switches say: it reads the packs, and downloads what is not
+  in the cache yet.
+- `/architect reload` reads the switches and the `slabSmooth` section of `config.yml` again. **Every player keeps
+  their `/sls` settings and chosen pack**: a setting a player changed stays, and the others follow the new defaults. A
+  chosen pack that is gone after the reload goes back to automatic. A smoothing that is running finishes with the
+  settings it started with.
+- **Every pack keeps its table over `/architect reload`.** Architect then checks the pack, one tick later where a loaded
+  world has the module on, or else the first time someone smooths with it. If its inventory, its zip, its address or
+  the settings that shape its table (such as `overrides`) changed, it reads the pack again in the background and keeps
+  using the old table until the new one is ready.
 
 #### Permissions for smoothing
 
 | Node | Default | Allows |
 |---|---|---|
-| `architect.slabSmooth` | op | `/sls` itself: `help`, your own settings (`set`, `options`, `reset`), `pack` and `packs`. **Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`.** Without it the command is hidden. |
+| `architect.slabSmooth` | op | `/sls` itself: `help`, your own settings (`set`, `options`, `reset`), `pack` and `packs`. **Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`.** Without it, `/architect help` does not list `/sls`, and tab completion offers only the subcommands of the player's other nodes. `/sls` itself stays a command for everyone. |
 | `architect.slabSmooth.selection` | op | `/sls selection`. |
 | `architect.slabSmooth.brush` | op | `/sls brush`, and every click of a bound brush. |
 | `architect.slabSmooth.area` | op | `/sls area`: a box in any world. For trusted staff. |
 | `architect.slabSmooth.allBlocks` | op | `/sls set blocks all`. **Not included in `architect.slabSmooth`**, and checked again whenever a smoothing starts or the brush clicks, so taking it away takes effect at once, also when `blocks: all` is set under `defaults` in `config.yml`. |
 | `architect.slabSmooth.admin` | op | `/sls packs rebuild`. |
 
-None of them is in a rank bundle, so give them by name. A LuckPerms group with `architect.*` gets all six,
+`/sls selection`, `brush` and `area` each check only their own node. `architect.slabSmooth` gives the nodes for the
+selection and the brush, so it is enough for those two; `area` needs its own. A player with only
+`architect.slabSmooth.area` can smooth areas, but cannot use `/sls help` or change their settings.
+
+None of the six nodes is in a rank bundle, so give them by name. A LuckPerms group with `architect.*` gets all six,
 `architect.slabSmooth.allBlocks` included, because LuckPerms applies wildcards unless `apply-wildcards` is off in its
 config. Architect checks only Bukkit permissions, so this works with LuckPerms and any other permissions plugin, and a
 change applies at once. A sensible split gives builders `architect.slabSmooth`, senior builders also
@@ -2448,6 +2524,7 @@ Builders also need the WorldEdit nodes they use with it. They usually have them 
 | `worldedit.wand`, `worldedit.selection.*` | Making the selection for `/sls selection`. |
 | `worldedit.history.undo`, `worldedit.history.redo` | `//undo` and `//redo` of a smoothing. |
 | `worldedit.brush.options.mask` | `//mask` on the brush (optional). |
+| `worldedit.tool.none` | `/tool none`, which takes the brush off an item. Only FastAsyncWorldEdit asks for it. |
 
 Binding the smoothing brush needs no `worldedit.brush.*` node; `architect.slabSmooth.brush` is the only check.
 
@@ -2461,8 +2538,8 @@ commented lines are the defaults. Remove the `#` of the section line and of the 
 | `defaultPack` | `Human` | The pack for places outside every RP region, when the player's own pack is not known. Set it if your default pack has another name in `ServerResourcePacks`. |
 | `download` | `true` | Download the packs and the client jar (see [Packs, tables and downloads](#packs-tables-and-downloads)). |
 | `terrainCategories` | `[Terra]` | The inventory categories (`inventories/block/<pack>/*.yml`) that hold terrain. |
-| `plantCategories` | `[Plant, Crop]` | The inventory categories of plants, which are removed or kept where the ground under them changes. |
-| `lookTolerance` | `10` | The largest difference in colour (0 to 441) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture. |
+| `plantCategories` | `[Plant, Crop]` | The inventory categories of plants, which are removed or kept where the ground under them changes. `[]` is allowed and means no plants. |
+| `lookTolerance` | `10` | The largest difference in look (average colour and contrast) between a terrain block and a piece with another texture that it may use. 0: only pieces with its own texture, plus pieces named after the block and the pieces listed under `pairs`. There is no upper limit. A piece named after the block ("Continental Sand Slab" for "Continental Sand") may differ by up to 40, or by `lookTolerance` where that is higher. A piece under `pairs` is used whatever its look. |
 | `vanilla.clientJar` | empty | A Minecraft client jar to read instead of downloading one. |
 | `brush.maxRadius` | `12` | The largest brush radius, at most 32. A larger `//size` is cut to it at every click. |
 | `selection.maxColumns` | `65536` | The most columns (x by z) a selection or area may read, with the margin that is read around it (5 blocks at the default settings), at most 1048576. |
@@ -2483,9 +2560,23 @@ slabSmooth:
         band: 3
 ```
 
-A value that cannot be used is left out with a warning in the log (it starts `slabSmooth in config.yml:`), and the
-default applies. A limit set above its highest value is cut to that value, with a warning too. A smoothing that needs
-more work than 100,000 surfaces in one pass stops too, and changes nothing.
+Architect checks this section at the start and at every `/architect reload`, and every mistake it finds gets a line in
+the log. Each line starts `slabSmooth in config.yml`. These mistakes get one:
+
+- `slabSmooth` itself holding a value instead of settings, such as `slabSmooth: 5`. Every setting takes its default.
+- A key that is not a setting, such as `selection.maxColums`. The line names the key and lists the settings that can be
+  used in its place, and the key is ignored. Under `defaults`, the line comes from the option check instead.
+- A value that cannot be used, such as `lookTolerance: high`, or a list or section that holds something else, such as
+  `brush: 12` or `terrain: moss` in an override. It is left out, and the default applies.
+- A limit set above its highest value. It is cut to that value.
+- An override for a pack that is not listed under `ServerResourcePacks`. The line lists the packs there are. The override
+  is kept, but nothing uses it. Pack names must match exactly, with the same capitals.
+- A `defaultPack` that is not listed under `ServerResourcePacks`. The line lists the packs there are.
+
+A key with nothing under it, and `overrides: {}` or `defaults: {}`, get no line. The check does not look inside the
+packs: a name under `terrainCategories`, `terrain`, `exclude` or `pairs` that a pack's inventory does not have gets no
+line in the log. For one under `terrain`, the pack's report has a note. A smoothing that needs more work than
+100,000 surfaces in one pass stops too, and changes nothing.
 
 #### Packs, tables and downloads
 
@@ -2503,14 +2594,15 @@ more work than 100,000 surfaces in one pass stops too, and changes nothing.
   inventory key under `overrides.<pack>.terrain`.
 - **A report** for each pack, `plugins/MCME-Architect/slabSmooth/tables/<pack>-report.txt`, lists every terrain
   material, its blocks and where its pieces came from, then the other blocks with pieces, and any state that the
-  server does not know and so was left out. If a pairing is wrong, correct it with `overrides`, run
-  `/architect reload`, then `/sls packs rebuild <pack>`.
+  server does not know and so was left out. If a pairing is wrong, correct it with `overrides` and run
+  `/architect reload`: the pack is read again by itself, and its old table stays in use until then.
+  `/sls packs rebuild <pack>` is not needed, but reads it at once.
 - **Changes.** When someone smooths, Architect compares the inventory files' contents, the pack's address and SHA-1,
-  and the size and date of a zip in `slabSmooth/packs/` and of the `vanilla.clientJar`, with what it read last (at most
-  every 5 seconds per pack). For the inventory files only the content counts, because Architect writes them again at
-  every start. If something changed, it reads the pack again in the background and keeps using the previous table until
-  the new one is ready. A table that was built before is saved, so after a restart a pack that has not changed loads in
-  a moment and opens no zip.
+  the size and date of a zip in `slabSmooth/packs/` and of the `vanilla.clientJar`, and the settings that shape the
+  table, with what it read last (at most every 5 seconds per pack). For the inventory files only the content counts,
+  because Architect writes them again at every start. If something changed, it reads the pack again in the background
+  and keeps using the previous table until the new one is ready. A table that was built before is saved, so after a
+  restart a pack that has not changed loads in a moment and opens no zip.
 
 **Downloads.** Pack zips are about 25 MB each, and Mojang's client jar for the server's Minecraft version is about
 37 MB. They are cached in `plugins/MCME-Architect/slabSmooth/cache/` and checked against their SHA-1: the pack's from
@@ -2527,24 +2619,22 @@ more work than 100,000 surfaces in one pass stops too, and changes nothing.
 
 #### What smoothing does to the server
 
-- **Files.** It writes only inside `plugins/MCME-Architect/slabSmooth/`: `tables/` (each pack's table, fingerprint and
-  report, a few hundred KB) and `cache/`. It keeps nothing about players on disk.
-- **Brush clicks** are handled like any WorldEdit brush. On FastAsyncWorldEdit they run off the main thread.
-- **Selections and areas** are read in slices of about 10 ms per tick. Chunks that are not loaded are loaded by Paper
-  in the background, never generated, and an area with any ungenerated chunk is refused first. Then its chunks are held
-  with a chunk ticket until the result is written, which makes Paper load the land up to two chunks around them, as for
-  a player standing there, and generate it where needed. The smoothing runs on a worker thread of its own, with
-  `surfaces all` in 64 by 64 tiles. On FastAsyncWorldEdit, the write runs off the main thread too.
-- **Land nobody has visited.** The first time an area of land that nobody has visited is smoothed, such as freshly
-  generated or imported terrain, the server can have one or two slow ticks of around a tenth of a second. That is
-  Minecraft finishing the land's generation, which a player walking there would set off too. Land that has been visited
-  before does not do this.
-- **Limits.** One selection or area at a time on the server; `maxColumns`, `maxCells` and `maxSeconds`; and a cap on
-  the work in one pass. Players who go over are told, and nothing changes.
-- **Memory.** Two tables per pack in use, and per-player settings, which are forgotten at a restart or a reload.
-- **Errors.** Players see a short message; the details go to Architect's log. If WorldEdit or the server is not what
-  this build was made for, smoothing switches itself off with one warning in the log, leaves the rest of Architect
-  running, and `/sls` answers `SlabSmooth is unavailable: …` until the next restart.
+- **Files.** It writes `plugins/MCME-Architect/slabSmooth/tables/` (a few hundred KB per pack) and
+  `plugins/MCME-Architect/slabSmooth/cache/` (the downloads). Reading a world's switch can also write
+  `plugins/MCME-Architect/WorldConfig/defaultWorldConfig.yml`, to add the switch as `false` where it is missing. It
+  keeps nothing about players on disk.
+- **Load.** One selection or area runs at a time on the server. It is read in slices of about 10 ms per tick, and
+  smoothed on a thread of its own. On land that nobody has visited yet, such as freshly generated or imported terrain,
+  one tick can take about 80 ms, where a tick should take at most 50 ms: a short hitch, once. That is Minecraft
+  finishing the land's generation, as it does when a player first walks there.
+- **Limits.** The brush has only its radius limit (`brush.maxRadius`). Selections and areas also have the size limits
+  (`maxColumns`, `maxCells`), the time limit (`maxSeconds`) and a cap on the work in one pass. A selection or area
+  over a size limit is refused before it starts; one that runs into the time limit or the cap stops. Either way the
+  player is told, and nothing changes. A brush with a larger `//size` is cut to `brush.maxRadius` at every click,
+  without a word; `/sls brush` with a larger radius is refused.
+
+The Developer Manual has the rest: threads, chunk loading, memory and errors (see
+[Terrain smoothing](DEV_MANUAL.md#terrain-smoothing) there).
 
 #### FastAsyncWorldEdit and region restrictions
 
@@ -2838,12 +2928,12 @@ it logs, how to reload it, and the `/architect` command.
 
 #### Getting the jar
 
-- **GitHub:** the releases of `MCME/MCME-Architect` on github.com. Release `v3.4.0` has `MCME-Architect-3.4.0.jar` and
-  `MCME-Architect-3.4.0.jar.sha256`. Compare the jar's SHA-256 checksum with the `.sha256` file before you install it.
-- **Maven repository:** `com.mcmiddleearth:MCME-Architect:3.4.0` in `https://repo.mcmiddleearth.com/releases`.
+- **GitHub:** the releases of `MCME/MCME-Architect` on github.com. Release `v3.4.1` has `MCME-Architect-3.4.1.jar` and
+  `MCME-Architect-3.4.1.jar.sha256`. Compare the jar's SHA-256 checksum with the `.sha256` file before you install it.
+- **Maven repository:** `com.mcmiddleearth:MCME-Architect:3.4.1` in `https://repo.mcmiddleearth.com/releases`.
 
 Jars built from source carry the build type and the commit in their name, for example
-`MCME-Architect-3.4.0-DEV-<commit>.jar`. `/architect version` shows only `3.4.0`, so the file name is the only way to
+`MCME-Architect-3.4.1-DEV-<commit>.jar`. `/architect version` shows only `3.4.1`, so the file name is the only way to
 tell such builds apart.
 
 #### First start
@@ -2908,7 +2998,7 @@ its layout (such as the indentation) can change.
 | `logging.file` | Architect's own log files (below). | [Logs and debugging](#logs-and-debugging) |
 | `biomeTuning` | Live biome tuning: undo depth, backups, spare biomes, target pack and refresh timing. | [Biome tuning](#biome-tuning) |
 | `slabSmooth` | Terrain smoothing: default pack, downloads, categories, limits, per-pack overrides and players' starting settings. Commented out in the bundled file: every key is optional. `/architect reload` applies it. | [Terrain smoothing](#terrain-smoothing) |
-| `EntityLimit` | `number` and `radius`. Read, but used by nothing in 3.4.0. | — |
+| `EntityLimit` | `number` and `radius`. Read, but used by nothing in 3.4.1. | — |
 | `CopyPasteUndoLimit` | Undo steps kept per player for `/undo` and `/redo` (default `30`). Not in the bundled file: add it to change it. | [Copy, paste and shaping](#copy-paste-and-shaping) |
 | `CustomHeadUploadPath` | The web address that `/chead upload` reads head lists from. Architect adds it at the first `/chead upload`. | [Custom heads](#custom-heads) |
 
@@ -3016,13 +3106,13 @@ when it is on.
 | `poweredDoors` | Architect places doors taken from the creative inventory itself: oak, spruce, jungle, acacia and dark oak doors powered, birch and iron doors unpowered. Doors of newer wood types stay as the game places them. |
 | `halfDoors` | A door item named `Half…` places only the lower half (`architect.place.halfDoor`). A lone half door cannot be opened in any world, whatever this switch says. |
 | `halfBeds` | A red bed named `Half…` places one half of a bed (`architect.place.halfBed`). |
-| `redstoneTorch` | A redstone torch named `Unlit…` places a torch on the clicked face; in 3.4.0 it comes out lit (`architect.place.torch`). |
+| `redstoneTorch` | A redstone torch named `Unlit…` places a torch on the clicked face; in 3.4.1 it comes out lit (`architect.place.torch`). |
 | `plants` | Plant items named `Placeable…` can be placed on any block (`architect.place.plant`). |
 | `pistonExtenstions` (spelt this way) | A piston named `Table…` or `Wheel…` places a piston head (`architect.place.pistonExtension`). |
 | `burningFurnace` | Furnaces that finish smelting are refilled, so they burn for ever. Clicking the input slot lights a furnace or puts it out, where the player may build. A furnace named `Burning…` is placed lit (`architect.place.burningFurnace`). |
 | `dragonEgg` | Dragon eggs never teleport. Only players in creative mode with `architect.interactDragonEgg` and build permission can break one. |
-| `doubleSlabs` | No effect in 3.4.0. |
-| `sixSidedLogs` | No effect in 3.4.0. |
+| `doubleSlabs` | No effect in 3.4.1. |
+| `sixSidedLogs` | No effect in 3.4.1. |
 
 **Environment (`modules.environment.*`)**
 
@@ -3056,7 +3146,7 @@ when it is on.
 | `bannerEditor` | `/banner`, and editing banners with a stick. |
 | `paintingEditor` | Changing a painting's motif with a stick. |
 | `armorStandEditor` | `/armor`, and editing armor stands with a stick. New armor stands in the world get no gravity and cannot be damaged. |
-| `armorStandRollback` | `/armor rollback`, which is unfinished in 3.4.0. |
+| `armorStandRollback` | `/armor rollback`, which is unfinished in 3.4.1. |
 | `customHeadManager` | `/chead`, and taking a copy of a head by clicking it with a stick. |
 | `resourcePackSwitcher` | The `/rp` player commands and region commands in this world. `/rp check` and the admin commands that also run from the console keep working, and RP regions switch packs whatever this switch says. |
 | `fullBrightness` | `/fbt` gives night vision in this world. When off, players who arrive in the world lose their night vision. In `server.yml`, it decides at start whether `/fbt` exists at all. |
@@ -3065,13 +3155,13 @@ when it is on.
 | `voxelViewer` | `/vv`. |
 | `stencilListEditor` | `/sl`. |
 | `slabSmooth` | **Off unless you switch it on.** `/slabsmooth` (`/sls`): terrain smoothing with the pack's slabs, stairs and vertical slabs, on a selection, a box or with a brush. See [Terrain smoothing](#terrain-smoothing). |
-| `modules.commmand.itemTexture` (three m, a group of its own) | No effect in 3.4.0. |
+| `modules.commmand.itemTexture` (three m, a group of its own) | No effect in 3.4.1. |
 
 **Protection (`modules.protection.*`)**
 
 | Key | When on |
 |---|---|
-| `blockOpItems` | Items lose every enchantment and every attribute modifier when a player picks them up, drops them, selects them or moves them in an inventory. Read from the first loaded world only, for the whole server. In 3.4.0 no enchantment is kept (see `allowedEnchantments` below). |
+| `blockOpItems` | Items lose every enchantment and every attribute modifier when a player picks them up, drops them, selects them or moves them in an inventory. Read from the first loaded world only, for the whole server. In 3.4.1 no enchantment is kept (see `allowedEnchantments` below). |
 | `removeContainerItemsOnBreak` | A broken container drops nothing: its contents are deleted. Jukeboxes and decorated pots lose their contents too. |
 | `blockArrowShooting` | Nobody can shoot a bow or crossbow, mobs included. |
 | `tnt` | TNT cannot be lit. |
@@ -3086,8 +3176,8 @@ when it is on.
 | Key | When on |
 |---|---|
 | `modules.chunkupdate.auto` | After every block click, placement or break, Architect sends the nearby blocks again to the player who acted, so their client shows connections (fences, walls, panes, gates, doors) correctly. |
-| `modules.chunkupdate.manual` | Allows `/chunkupdate`, which does nothing in 3.4.0. Also needed in your current world to use `/chunkupdate auto`. |
-| `modules.voxelBiomeBrushFix` | No effect in 3.4.0. |
+| `modules.chunkupdate.manual` | Allows `/chunkupdate`, which does nothing in 3.4.1. Also needed in your current world to use `/chunkupdate auto`. |
+| `modules.voxelBiomeBrushFix` | No effect in 3.4.1. |
 
 #### Other keys
 
@@ -3102,7 +3192,7 @@ see its row.
 | `noInteraction` | 11 entries: acacia, jungle, dark oak and spruce fence gates; `minecraft:birch_fence_gate[powered=true]`; acacia, jungle, dark oak and spruce doors with `powered=false`; `minecraft:repeater`; `minecraft:comparator` | Block states nobody may right-click, while `specialBlocks.blockPlayerInteraction` is on. Doors on the list are also left out of Architect's double-door opening, and right-clicking such a block with a special block item places the item instead of using the block. |
 | `disabledBlockStates` | `minecraft:blue_stained_glass_pane[east=false,north=false,south=false,west=false]` | Block states the stick never switches to, and that special blocks never connect into. |
 | `inventoryAccess.<TYPE>` | see below | Who may open each type of container. |
-| `allowedEnchantments.<Name>` | `Durability: 1` | Meant as the enchantments, each with a highest level, that `blockOpItems` keeps. In 3.4.0 no entry ever matches, so `blockOpItems` removes every enchantment: switch `blockOpItems` off to keep enchantments. Read from the first loaded world only. |
+| `allowedEnchantments.<Name>` | `Durability: 1` | Meant as the enchantments, each with a highest level, that `blockOpItems` keeps. In 3.4.1 no entry ever matches, so `blockOpItems` removes every enchantment: switch `blockOpItems` off to keep enchantments. Read from the first loaded world only. |
 | `doubleSlabReplacements.<pack>.<name>` | an example for the pack `gondor` | `from` and `to`, both block data. When a player stacks two slabs into a double slab, and the slab that was there matches `from` exactly, the double slab becomes `to`. `<pack>` is the player's resource pack (or the RP region's), written in lower case. Needs `specialBlocks.place`. |
 | `viewDistance` | `255` | The view distance Architect tells players in this world who have not set their own with `/viewdistance`; 255 means no limit in practice. With the defaults, every player in the world is told 255 and keeps every chunk it has received. Needs ProtocolLib and `command.viewdistance`. |
 | `armorStand.minScale`, `armorStand.maxScale` | `0.0625`, `16.0` | Smallest and largest scale of the armor stand editor's scale mode. In a world file, set both keys: a missing one reads as 0. |
@@ -3201,7 +3291,7 @@ Architect keeps its files in `plugins/MCME-Architect/`. Back up the whole folder
 | `regions/<name>.reg` | RP regions | One file per region. Older `.json` region files found here are converted once, then deleted. |
 | `rp-release-times.yml` | `/rp release` | How long the last successful release of each pack took. |
 | `inventories/block/<pack>/` | build inventories | `categories.yml` and the block files of one pack. The folder name must equal the pack's key under `ServerResourcePacks`, including case. Architect creates `inventories/block/` but not the pack folders, and it rewrites the block files when it loads them. |
-| `inventories/item/<pack>/` | item inventories | Loaded, but no command opens them in 3.4.0. |
+| `inventories/item/<pack>/` | item inventories | Loaded, but no command opens them in 3.4.1. |
 | `inventories/saved/<pack>/<name>.yml` | `/inv create` | Saved inventories. |
 | `itemSets.yml` | `/get` | Kits. |
 | `itemBlockRegions/<name>.reg` | `/itemblock` | Item block limit regions. |
@@ -3313,8 +3403,8 @@ paintings and item frames per chunk; the `all` column, which also sets the map c
 - `viewDistances.dat`;
 - the map layers, which leave the map and are drawn again;
 - the game mode switcher, for every online player;
-- terrain smoothing: its `slabSmooth` section and the worlds' switches. A reload **resets every player's `/sls` settings and chosen pack**;
-  a smoothing that is running finishes with the settings it started with.
+- terrain smoothing: its `slabSmooth` section and the worlds' switches. Every player keeps their `/sls` settings and chosen pack (a chosen
+  pack that is gone goes back to automatic); a smoothing that is running finishes with the settings it started with.
 
 It answers `Reload complete!`. If it meets a broken file on the way, such as a bad `doubleSlabReplacements` entry or a
 bad line in `viewDistances.dat`, it stops part-way with an internal error. Fix the file and reload again, or restart.
@@ -3359,14 +3449,14 @@ completion: `refresh` and `scan`, then the loaded worlds and `off`.
 | Syntax | Who may use it | What it does |
 |---|---|---|
 | `/architect`, `/architect help [page]` | players with `architect.help` (everyone by default) | Lists the Architect commands you may use, ten per page, with clickable lines. Careful: clicking the lines of `/copy`, `/cut`, `/paste`, `/undo`, `/redo` and `/flip` runs that command at once. |
-| `/architect version` | the console, `architect.reload` | Shows Architect's version, for example `Version: 3.4.0`. |
+| `/architect version` | the console, `architect.reload` | Shows Architect's version, for example `Version: 3.4.1`. |
 | `/architect reload` | the console, `architect.reload` | Reloads Architect's settings and data; see [Reloading](#reloading). |
 | `/architect reloaddata` | the console, `architect.reload` | Reloads the server's data packs (loot tables, advancements and the like). Not Architect's own data. |
 | `/architect world` | the console, `architect.info` or `architect.reload` | Lists the loaded worlds. In game, clicking a name puts `/mvtp <world>` (a Multiverse command) in your chat box. |
 | `/architect blockdata` | players with `architect.info` or `architect.reload` | Shows the full block data of the block you look at, up to 100 blocks away. |
 | `/architect dev [true\|false\|<level>\|-r]` | the console, `architect.info` or `architect.reload` | Architect's debug output; see [Logs and debugging](#logs-and-debugging). |
 | `/architect checkNBT [player]` | the console, `architect.checknbt` | Shows the stored data of the item in your main hand, or of every item an online player carries. From the console, name a player. |
-| `/architect weather clear\|rain\|thunder` | players with `architect.weather` | Changes the weather in your world once, past `weatherBlocking`. In 3.4.0 `thunder` gives rain only. |
+| `/architect weather clear\|rain\|thunder` | players with `architect.weather` | Changes the weather in your world once, past `weatherBlocking`. In 3.4.1 `thunder` gives rain only. |
 | `/architect maplayers refresh` | the console, `architect.maplayers` | Draws Architect's map layers again and recounts the loaded chunks; see [Map layers](#map-layers). |
 | `/architect maplayers scan [<world> [off]]` | the console, `architect.maplayers` | Lists the worlds on the Custom biomes layer; with a world, puts it on the layer and reads its saved files; with `off`, takes it off. See [Custom biomes](#custom-biomes). |
 | `/architect eLog true`, `/architect eLog` | the console, `architect.reload` | Starts or stops the entity logger; see [Logs and debugging](#logs-and-debugging). |
@@ -3380,7 +3470,7 @@ completion: `refresh` and `scan`, then the loaded worlds and `off`.
 
 ## Command reference
 
-Every command Architect registers in 3.4.0. Permissions are per subcommand where they differ; the
+Every command Architect registers in 3.4.1. Permissions are per subcommand where they differ; the
 [Permissions](#permissions) chapter explains each node. Every command also works with the prefix `mcme-architect:`,
 for example `/mcme-architect:undo`, which helps when another plugin has a command of the same name.
 
@@ -3398,7 +3488,7 @@ for example `/mcme-architect:undo`, which helps when another plugin has a comman
 | `/inv` (admin) | `/inv reload`, `/inv download <pack>`, `/inv upload <pack> <description>` | Reloads the inventory files; runs the download or upload script. | `architect.inventory.reload`, `architect.inventory.download`, `architect.inventory.upload` | [Blocks and inventories](#blocks-and-inventories) |
 | `/itemblock` | `/itemblock help`, `stats <radius> [height]`, `glow <radius>\|off`, `remove <radius> [height]`, `list`, `create <name>`, `delete <name>`, `limit <name> <n>`, `limit -base <n>` | Item block counts, glow and clean-up (`remove` removes every named armor stand in the box), and item block limit regions. | `architect.itemBlock`, plus `architect.itemBlock.remove` for `remove`, `architect.itemBlock.region.create` for `create` and `delete`, and `architect.itemBlock.region.limit` for `limit` | [Blocks and inventories](#blocks-and-inventories) |
 | `/nophy` | `/nophy list <world\|-default>`, `/nophy add\|remove <world\|-default> <block>`, `/nophy exception redstone\|water <name>`, `/nophy exception delete <name>`, `/nophy exception list [page]`, `/nophy help [page]` | Shows and edits the no-physics list; manages exception areas. | `architect.noPhysicsList.view`, plus `architect.noPhysicsList.edit` for `add` and `remove`, and `architect.noPhysicsList.exception` for `exception` | [Placing and physics](#placing-and-physics) |
-| `/chunkupdate` | `/chunkupdate [radius]`, `/chunkupdate auto <world\|-default> [true]` | The radius form does nothing in 3.4.0. `auto` switches automatic block resends on (with `true`) or off. | `architect.chunkupdate`, plus `architect.chunkupdate.auto` for `auto` | [Seeing and moving](#seeing-and-moving) |
+| `/chunkupdate` | `/chunkupdate [radius]`, `/chunkupdate auto <world\|-default> [true]` | The radius form does nothing in 3.4.1. `auto` switches automatic block resends on (with `true`) or off. | `architect.chunkupdate`, plus `architect.chunkupdate.auto` for `auto` | [Seeing and moving](#seeing-and-moving) |
 | `/switchstick` (`/swst`, `/ss`) | `/switchstick [help]` | Switches your stick's block-state editing on or off. It is off until you first run this. | `architect.switchstick` | [Placing and physics](#placing-and-physics) |
 | `/weselect` (`/wes`) | `/weselect <command>`, `/weselect shift <command>`, `/weselect show`, `/weselect reset`, `/weselect help [page]` | Sets the command that flint clicks put in your chat box, for a click and a sneak-click; `#` becomes the block data. | `architect.weselect` | [Placing and physics](#placing-and-physics) |
 | `/sign` | `/sign <1-4> <text>`, `/sign glow true\|false` | Changes a line of the sign you selected with a stick; switches glowing text. | `architect.signEditor` | [Editing tools](#editing-tools) |
@@ -3421,10 +3511,11 @@ for example `/mcme-architect:undo`, which helps when another plugin has a comman
 | `/viewdistance` (`/viewdist`) | `/viewdistance <n>\|default` | Sets the view distance Architect tells your client (at most 500), or goes back to the world's. | `architect.viewdistance` | [Seeing and moving](#seeing-and-moving) |
 | `/parrot` | `/parrot` | Removes the parrots from your shoulders. | none | [Seeing and moving](#seeing-and-moving) |
 | `/rp` | `/rp <pack> [-force]`, `/rp check`, `/rp auto [off]`, `/rp reset`, `/rp client <type>`, `/rp variant <name>`, `/rp help [page]` | Switches your resource pack and your pack settings; `check` names the pack for your spot. | `architect.resourcePackSwitcher` (`check` needs none) | [Resource packs](#resource-packs) |
-| `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]`, `/rp list [filter]`, `/rp create\|edit\|remove <region>` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table, manages RP regions. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
+| `/rp` (admin) | `/rp server <pack> <tag> <mcVersion>`, `/rp server remove <pack> <mcVersion>`, `/rp calcsha <pack> [all]`, `/rp release <pack> <tag> <title>`, `/rp dropdb [confirm]` | Points pack slots at a GitHub release, hashes packs, runs a release, clears the settings table. | `architect.resourcePackAdmin` | [Resource packs](#resource-packs) |
+| `/rp` (regions) | `/rp list [filter] [page]`, `/rp create\|edit\|remove <region>` | Lists, makes, edits and deletes RP regions. | `architect.resourcePackRegions`; `remove` needs `architect.resourcePackRegions.delete` | [Resource pack regions](#resource-pack-regions) |
 | `/biometune` | `/biometune [edit] [biome\|here]`, `info`, `set`, `unset`, `copy`, `undo`, `revert`, `status`, `preview`, `spares`, `claim`, `label` | Live biome tuning: the editor and its commands. | `architect.biomeTune` | [Biome tuning](#biome-tuning) |
 | `/biometune` (save, publish, admin) | `/biometune save <biome>`; `/biometune publish [world\|server]`, `/biometune preview <player>`; `/biometune spares add <count>`, `selftest [biome]`, `debug …` | Writes a biome to its datapack file; refreshes other players; admin tools. | `architect.biomeTune.save` for `save`; `architect.biomeTune.publish` for `publish` and `preview <player>`; `architect.biomeTune.admin` for the rest | [Biome tuning](#biome-tuning) |
-| `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`, plus `architect.slabSmooth.selection` for `selection`, `.brush` for `brush`, `.area` for `area`, and `.allBlocks` for `set blocks all` | [Terrain smoothing](#terrain-smoothing) |
+| `/slabsmooth` (`/sls`) | `/sls selection`, `brush [radius]`, `area <x1> <y1> <z1> <x2> <y2> <z2> [world] [pack]`, `set <option> <value>`, `options`, `reset`, `pack [name\|auto]`, `packs`, `help` | Terrain smoothing: rounds off stair-stepped terrain with the pack's slabs, stairs and vertical slabs, on your WorldEdit selection, on a box or with a brush. `//undo` reverts it, on FastAsyncWorldEdit from inside the world it changed. Off unless the world's `slabSmooth` switch is on. | `architect.slabSmooth`; `selection`, `brush` and `area` need only their own node (`architect.slabSmooth.selection`, `.brush`, `.area`), and `set blocks all` also needs `.allBlocks` | [Terrain smoothing](#terrain-smoothing) |
 | `/slabsmooth packs rebuild` | `/sls packs rebuild [pack]` | Reads the packs again now. Works from the console too, like `help` and `packs`. | `architect.slabSmooth.admin` | [Terrain smoothing](#terrain-smoothing) |
 
 - If `/undo` or `/redo` reaches WorldEdit instead of Architect, use Architect's aliases (`/un`, `/re`) or
@@ -3476,7 +3567,7 @@ Notes:
 
 ### All nodes
 
-What each node allows in 3.4.0, as the code checks it. "Build permission" means TheGaffer's permission to build at
+What each node allows in 3.4.1, as the code checks it. "Build permission" means TheGaffer's permission to build at
 that spot. Bundle names are short: adventurer, artist, designer, head designer.
 
 | Node | Default | Bundle | What it allows |
@@ -3485,7 +3576,7 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.armorStandEditor` | op | adventurer | `/armor`: every mode, copy and paste, listing and loading saved stands. Where armor stand protection is on, also hitting armor stands, and placing and using them (with build permission). |
 | `architect.armorStandEditor.delete` | op | head designer | Renaming and deleting other players' saved armor stands. |
 | `architect.armorStandEditor.trusted` | op | artist | Saving armor stands to files, renaming and deleting your own files. Includes `architect.armorStandEditor`. |
-| `architect.armorStandRollback` | op | — | `/armor rollback`, which is unfinished in 3.4.0: it does not roll anything back. |
+| `architect.armorStandRollback` | op | — | `/armor rollback`, which is unfinished in 3.4.1: it does not roll anything back. |
 | `architect.bannerEditor` | op | adventurer | `/banner`, editing banners with a stick (with build permission), and deleting your own banner files. |
 | `architect.bannerEditor.delete` | op | head designer | Deleting other players' banner files. |
 | `architect.bannerEditor.save` | op | artist | `/banner save`. Includes `architect.bannerEditor`. |
@@ -3494,7 +3585,7 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.biomeTune.publish` | op | — | `/biometune publish`, and `/biometune preview <player>`. |
 | `architect.biomeTune.save` | op | — | `/biometune save`: writing a biome to its datapack file. |
 | `architect.checknbt` | op | — | `/architect checkNBT`. |
-| `architect.chunkupdate` | op | artist | `/chunkupdate`, which does nothing in 3.4.0. Also needed for `/chunkupdate auto`. |
+| `architect.chunkupdate` | op | artist | `/chunkupdate`, which does nothing in 3.4.1. Also needed for `/chunkupdate auto`. |
 | `architect.chunkupdate.auto` | op | — | `/chunkupdate auto`, together with `architect.chunkupdate`. |
 | `architect.copypaste` | op | designer | `/copy`, `/cut`, `/paste`, `/undo`, `/redo`, `/flip` and `/rot`. |
 | `architect.copypaste.unlimited` | op | — | Copying and cutting selections of any size. |
@@ -3506,7 +3597,7 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.gamemodeSwitcher.adventure`, `architect.gamemodeSwitcher.creative`, `architect.gamemodeSwitcher.survival` | false | — | That game mode with the F3+F4 switcher, without op. |
 | `architect.gamemodeSwitcher.spectator` | false | — | Spectator mode with F3+F4 or F3+N, without op. Give another mode's node with it: without one, a player cannot switch out of spectator mode. |
 | `architect.get.armor` | op | adventurer | `/get armor`. |
-| `architect.get.doors`, `architect.get.food`, `architect.get.logs`, `architect.get.misc`, `architect.get.plants`, `architect.get.slabs` | op | adventurer | No effect in 3.4.0. |
+| `architect.get.doors`, `architect.get.food`, `architect.get.logs`, `architect.get.misc`, `architect.get.plants`, `architect.get.slabs` | op | adventurer | No effect in 3.4.1. |
 | `architect.get.head` | op | adventurer | `/get head`. |
 | `architect.get.other` | op | head designer | Publishing, unpublishing and deleting other players' kits. |
 | `architect.get.private` | op | artist | `/get pcreate`: private kits. |
@@ -3531,8 +3622,8 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.itemBlock.region.ignore` | op | head designer | Placing item blocks in a chunk that has reached its limit. |
 | `architect.itemBlock.region.limit` | op | head designer | `/itemblock limit`, for regions and for the world's base limit. |
 | `architect.itemBlock.remove` | op | head designer | `/itemblock remove`. |
-| `architect.itemTexture` | op | — | No effect in 3.4.0. |
-| `architect.itemTexture.manager` | op | — | No effect in 3.4.0. |
+| `architect.itemTexture` | op | — | No effect in 3.4.1. |
+| `architect.itemTexture.manager` | op | — | No effect in 3.4.1. |
 | `architect.lecternEditor` | op | — | Taking a lectern's book (not a copy) and putting books on lecterns, without build permission. |
 | `architect.maplayers` | op | head designer | `/architect maplayers refresh` and `/architect maplayers scan`. |
 | `architect.noPhysicsList.edit` | op | head designer | `/nophy add` and `/nophy remove`. Includes `architect.noPhysicsList.view`. |
@@ -3540,18 +3631,20 @@ that spot. Bundle names are short: adventurer, artist, designer, head designer.
 | `architect.noPhysicsList.view` | op | adventurer | `/nophy`, `/nophy list` and `/nophy help`. |
 | `architect.paintingEditor` | op | adventurer | Changing a painting's motif with a stick (with build permission). |
 | `architect.place.burningFurnace` | op | adventurer | Placing a lit furnace from a furnace named `Burning…`. |
-| `architect.place.doubleSlab` | op | adventurer | No effect in 3.4.0. |
+| `architect.place.doubleSlab` | op | adventurer | No effect in 3.4.1. |
 | `architect.place.halfBed` | op | adventurer | Placing half beds from a red bed named `Half…`. |
 | `architect.place.halfDoor` | op | adventurer | Placing half doors from a door named `Half…`. |
 | `architect.place.pistonExtension` | op | adventurer | Placing piston heads from a piston named `Table…` or `Wheel…`. |
 | `architect.place.plant` | op | adventurer | Placing plants named `Placeable…` on any block. |
-| `architect.place.sixSidedLog` | op | adventurer | No effect in 3.4.0. |
-| `architect.place.torch` | op | adventurer | Placing redstone torches from a torch named `Unlit…` (they come out lit in 3.4.0). |
+| `architect.place.sixSidedLog` | op | adventurer | No effect in 3.4.1. |
+| `architect.place.torch` | op | adventurer | Placing redstone torches from a torch named `Unlit…` (they come out lit in 3.4.1). |
 | `architect.randomiser.allowMaterials` | op | head designer | `/random allow` and `/random deny`. Includes `architect.randomiser.user`. |
 | `architect.randomiser.user` | op | designer | `/random`, except `allow` and `deny`. |
 | `architect.ranks.adventurer`, `architect.ranks.artist`, `architect.ranks.designer`, `architect.ranks.headDesigner` | op | — | The rank bundles; see [Rank bundles](#rank-bundles). |
 | `architect.reload` | op | head designer | `/architect reload`, `version`, `reloaddata`, `eLog` and `placeAllBlockStates`, and everything `architect.info` allows. |
-| `architect.resourcePackAdmin` | op | head designer | `/rp server`, `calcsha`, `release` and `dropdb`, and the region commands `list`, `create`, `edit` and `remove`. Includes `architect.resourcePackSwitcher`. |
+| `architect.resourcePackAdmin` | op | head designer | `/rp server`, `calcsha`, `release` and `dropdb`. Includes `architect.resourcePackSwitcher`, `architect.resourcePackRegions` and `architect.resourcePackRegions.delete`. |
+| `architect.resourcePackRegions` | op | head designer | `/rp list`, `create` and `edit`: listing, making and editing RP regions. Includes `architect.resourcePackSwitcher`. |
+| `architect.resourcePackRegions.delete` | op | head designer | `/rp remove`: deleting RP regions. Includes `architect.resourcePackRegions`. |
 | `architect.resourcePackSwitcher` | op | adventurer | `/rp <pack>`, `auto`, `reset`, `client`, `variant` and `help`. |
 | `architect.signEditor` | op | adventurer | `/sign`, and selecting a sign by left-clicking it with a stick (with build permission). |
 | `architect.slabSmooth` | op | — | `/sls`: `help`, `set`, `options`, `reset`, `pack` and `packs`. Includes `architect.slabSmooth.selection` and `architect.slabSmooth.brush`, but not the nodes below. |
@@ -3607,7 +3700,7 @@ Each entry gives the symptom, the cause and the fix.
 
 - **Dropped items vanish.** Cause: `modules.environment.dropBlocking` is on, which deletes dropped items. Fix: set it
   to `false` in that world's file (or in `defaultWorldConfig.yml`) and run `/architect reload`.
-- **Enchantments disappear from items.** Cause: `modules.protection.blockOpItems` is on, and in 3.4.0
+- **Enchantments disappear from items.** Cause: `modules.protection.blockOpItems` is on, and in 3.4.1
   `allowedEnchantments` never matches, so every enchantment is removed. It is read from the first loaded world only.
   Fix: set `blockOpItems: false` in the main world's file or in `defaultWorldConfig.yml`, and run `/architect reload`.
 - **Blocks ignore their neighbours after a fresh install: torches, plants and sand stay put when the block below them
@@ -3616,7 +3709,7 @@ Each entry gives the symptom, the cause and the fix.
   without physics), or `noPhysicsListEnabled: false`, and run `/architect reload`. Or list the blocks that should keep
   physics.
 - **Levers, buttons, lamps and doors ignore redstone power.** Cause: Architect freezes redstone power on the whole
-  server, on purpose: the resource packs use redstone block states as decoration. Fix: none in 3.4.0.
+  server, on purpose: the resource packs use redstone block states as decoration. Fix: none in 3.4.1.
 - **No mobs, no weather changes, no fire spread, no leaf decay.** Cause: the environment switches are on by default.
   Fix: switch off the ones you do not want; see [Module switches](#module-switches).
 - **Players cannot open furnaces, smokers, blast furnaces, brewing stands, hoppers or dispensers.** Cause:
@@ -3638,7 +3731,7 @@ Each entry gives the symptom, the cause and the fix.
 - **With a stick in hand, doors, buttons and block breaking do nothing.** Cause: where `modules.command.cycleBlocks` is
   on, every block click made with a stick is cancelled. Fix: hold something else, or switch the module off in that
   world.
-- **A build inventory tab is empty or gone after an edit in the in-game editor.** Cause: in 3.4.0 the editor can write
+- **A build inventory tab is empty or gone after an edit in the in-game editor.** Cause: in 3.4.1 the editor can write
   a value that cannot be read back. Changing an entry's item writes `itemMaterial: !!org.bukkit.Material {}`, and
   answering `yes` to listing a collection entry in its tab writes a `!!…SpecialBlock {}` value under
   `collection.indirect`. At the reload that follows, Architect skips the whole file and logs an error for it. Fix: open
@@ -3647,7 +3740,7 @@ Each entry gives the symptom, the cause and the fix.
   than in the editor.
 - **Item blocks are refused everywhere in a new item block region.** Cause: `/itemblock create` makes a region with
   limit 0. Fix: `/itemblock limit <name> <n>`.
-- **`/chunkupdate` says "Manual chunk updates are not available."** Cause: the radius form does nothing in 3.4.0.
+- **`/chunkupdate` says "Manual chunk updates are not available."** Cause: the radius form does nothing in 3.4.1.
   Automatic resends (`modules.chunkupdate.auto`) still work. Fix: rejoin, so the client loads the chunks again.
 - **`/inv upload` fails at once with `exitCode=-1`.** Cause: `config.yml` has no `inventoryUpload` section (the bundled
   file has none), or the server runs Windows. Fix: add `inventoryUpload` with `script` and `path`, on a Linux server.
@@ -3678,6 +3771,11 @@ Each entry gives the symptom, the cause and the fix.
 - **`/biometune` answers "Biome tuning is unavailable on this server version".** Cause: biome tuning could not start on
   this Paper build; the rest of Architect keeps working. Fix: read the problem in Architect's log. Biome tuning reads
   Minecraft's internals, so after a Paper update it may need a newer Architect.
+- **Architect's log says `Biome tuning cannot replay logins on …` at start, and previews answer `Live preview is not
+  available on this server right now.`** Cause: biome tuning cannot find the parts of Paper it needs to replay a
+  player's login during a refresh. Where a plugin listens to Paper's login event (LuckPerms does), Paper then refuses to
+  refresh the players; the rest of biome tuning keeps working. Fix: players see the edits after switching servers and
+  back, or rejoining. After a Paper update, a newer Architect may be needed.
 - **Labels, claims or `/biometune spares add` fail with "there is no pack folder".** Cause: the folder named in
   `biomeTuning.targetPack` (default `bukkit`) does not exist in the main world's `datapacks/` folder; Paper 26.2 no
   longer creates it. Fix: create it with a `pack.mcmeta`, or set another pack and restart.
@@ -3710,7 +3808,7 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   update.
 - **`WorldEdit isn't available on this server, so SlabSmooth can't edit.`** Cause: neither WorldEdit nor
   FastAsyncWorldEdit is enabled. Fix: install one and restart.
-- **No permission, or `/sls` is not in the tab list.** Cause: the player lacks the node. Fix: see
+- **No permission, or tab completion offers no `/sls` subcommands.** Cause: the player lacks the node. Fix: see
   [Permissions for smoothing](#permissions-for-smoothing). `architect.slabSmooth` alone is enough for the selection and
   the brush; `area`, `blocks all` and `packs rebuild` have nodes of their own.
 - **`Make a WorldEdit selection first (//wand, or //pos1 and //pos2).`** Cause: no selection. Fix: select first.
@@ -3718,34 +3816,37 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   item in the hand is a block or the hand is empty. Fix: hold a feather or a bone. A stick is Architect's own
   block-cycling tool, so it is a poor choice.
 - **`That's your WorldEdit wand; hold another item that isn't a block, such as a feather, to bind the brush to.`**
-  Cause: the item in the hand is WorldEdit's wand (or, in the same message, its navigation wand), as set in
-  WorldEdit's configuration, or as your WorldEdit session has it since `/tool selwand` or `/tool navwand`. Fix: hold
-  another item, such as a feather.
-- **`WorldEdit isn't ready for that item yet; try /sls brush again.`** Cause: on FastAsyncWorldEdit, `/sls brush` came
-  before WorldEdit had set up your session, for example as the first thing you did after a restart. Nothing was bound.
-  Fix: run `/sls brush` again.
-- **Your selection wand does nothing after `WorldEdit isn't ready for that item yet; try /sls brush again.`** Cause: on
-  FastAsyncWorldEdit, that answer can leave your selection wand unbound. Fix: run `//wand` once. Rejoining or changing
-  your game mode also fixes it.
+  Cause: the item in the hand is WorldEdit's wand (or, in the same message, its navigation wand or far wand), as set
+  in WorldEdit's configuration, or as your WorldEdit session has it since `/tool selwand`, `/tool navwand` or
+  `/tool farwand`. Fix: hold another item, such as a feather.
 - **`The radius must be a number from 1 to 12.`** Cause: the radius is outside `brush.maxRadius`. A larger `//size`
   is cut to that limit at every click without a message.
 - **`With surfaces top, select a box, polygon or cylinder.`** Cause: a selection of another shape with `surfaces top`.
   Fix: select a box, polygon or cylinder, or use `surfaces all`.
 - **`Selection too big: … columns with the margin, max …` or `… blocks with the margin, max …`.** Cause: the selection
   and its margin are over `selection.maxColumns` or `selection.maxCells`. Fix: select less, or raise the limit.
-- **`This area is too much work to smooth, so nothing was changed. Try a smaller selection.`** Cause: the smoothing ran
-  past `selection.maxSeconds` or past the cap on surfaces in one pass, for example on a sponge-like terrain. Nothing
-  changed. Fix: select less. The log says which limit it was.
+- **`This selection took longer than the limit of <seconds> seconds, so nothing was changed. Try a smaller or less tall
+  selection.`** Cause: the smoothing, or reading the area, ran past `selection.maxSeconds`. Nothing changed. `/sls area`
+  says `area` in place of `selection`. Fix: select a smaller or less tall part, or ask an admin to raise the limit.
+- **`Part of this selection has too many layers of ground above each other (caves, floors, overhangs), so nothing was
+  changed. Try a less tall selection.`** Cause: one pass found more than 100,000 surfaces, for example in terrain with
+  many caves and floors above each other. Nothing changed. Fix: select a less tall part.
+- **`The smoothing was stopped, so nothing was changed.`** Cause: the thread that did the smoothing was interrupted,
+  which a player cannot do. Nothing changed. Fix: repeat it, and tell an admin if it keeps happening.
 - **`Another smoothing is running; try again in a moment.`** Cause: only one selection or area runs at a time on the
   server. Fix: wait.
-- **`This selection covers more than one pack (…). Pick one with /sls pack <name>, or select less.`** Cause: the
+- **`This selection covers more than one pack (…). Pick one with /sls pack <name>, or select less.`** and **`This area
+  covers more than one pack (…). Name one after the world: /sls area <x1> <y1> <z1> <x2> <y2> <z2> <world> <pack>, or
+  smooth less.`** Cause: the
   selection reaches over a border between RP regions of different packs, or into a region of another pack, also one
   that lies between the selection's top and bottom layers, or near a region that is not a box, which counts by the box
   around it. A region counts unless a heavier region that is a box holds all of its part of the selection; two regions
   of equal weight both count. Fix: `/sls pack <name>` for the pack the terrain is built in, or select less, or give
   overlapping regions different weights.
-- **`Reading the <pack> pack (…) for the first time; try again in a few seconds.`** Cause: the pack's table is being
-  read, or downloaded. Fix: wait, and repeat. `/sls packs` shows how far it is.
+- **`Reading the <pack> pack (…) for the first time; /sls packs shows when it is ready.`** Cause: the pack's table is
+  being read, or downloaded. This happens once per pack after a restart, not after `/architect reload`, where a pack
+  that was ready keeps its table. It does come once more for a pack that was still being read for the first time when
+  the reload came, and for a pack whose first read failed. Fix: wait, and repeat. `/sls packs` shows how far it is.
 - **`The <pack> pack (…) can't be used: …`.** Cause: the table could not be built. Typical causes: no download address under
   `ServerResourcePacks`, no inventory folder `inventories/block/<pack>/`, a download that failed, took longer than 10
   minutes or did not match its SHA-1, or `download: false` without the zip in `slabSmooth/packs/`. The text after the colon says which. Fix: correct it, then `/sls packs rebuild <pack>`.
@@ -3754,8 +3855,16 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
   from the list.
 - **`blocks all needs a permission of its own; blocks terrain is yours to use.`** Cause: the player lacks
   `architect.slabSmooth.allBlocks`. Without it, `blocks all` has no effect, even when it comes from `defaults`.
-- **`Part of the area (chunk x, z) hasn't been generated; SlabSmooth only smooths existing terrain.`** Cause: the box
-  reaches land that was never generated. Fix: select less, or visit the land first.
+- **`… blocks all needs a permission of its own, so only terrain was smoothed.`** at the end of a reply. Cause: the
+  player's settings say `blocks all`, and the player lacks `architect.slabSmooth.allBlocks`. The smoothing went ahead
+  with terrain blocks only. Fix: `/sls set blocks terrain`, or ask an admin for the permission.
+- **`Part of your selection (around x <X>, z <Z>) hasn't been generated; SlabSmooth only smooths existing terrain.`**
+  Cause: the selection reaches land that was never generated; x and z are the middle of the first such chunk found.
+  `/sls area` says `area` in place of `selection`. Fix: select less, or visit the land first.
+- **`The land next to your selection (around x <X>, z <Z>) hasn't been generated. SlabSmooth also reads <margin> blocks
+  around a selection, so keep it that far from land nobody has visited.`** Cause: the selection itself is on generated
+  land, but the margin SlabSmooth reads around it (5 blocks at the default settings) reaches land that was never
+  generated. `/sls area` says `an area`. Fix: select at least that many blocks away from the edge of the generated land.
 - **`You left the world before the smoothing finished, so nothing was changed.`** and **`That world is gone, so nothing
   was changed.`** Cause: the selection's player changed world while it ran, or the world was unloaded. Fix: stay put
   until it answers, and repeat.
@@ -3774,10 +3883,12 @@ Each entry gives what the player is told (or sees), the cause and the fix. See [
 - **`Nothing to change here`, `Nothing to change: … could change, none needed to.`** Cause: the terrain is already as
   smooth as the settings allow, or its blocks have no pieces in this pack. With `blocks all` allowed, the reply adds
   `<block> isn't terrain in this pack; /sls set blocks all smooths it too.` when that is the reason.
-- **`Something went wrong; the server log has the details.`** Cause: an error that smoothing did not expect. Fix: read
-  Architect's log and report it.
-- **`SlabSmooth has stopped working: ask an admin to check the server log.`** (in the action bar after a brush click).
-  Cause: as `SlabSmooth is unavailable`.
+- **`Something went wrong; the details are in Architect's log, plugins/MCME-Architect/logs/architect_*.log.`** Cause: an
+  error that smoothing did not expect. Fix: read that log and report it. With `logging.file.enabled: false` the reply ends
+  `the details are in the server log.` and the details are there.
+- **`SlabSmooth has stopped working: ask an admin to check Architect's log, plugins/MCME-Architect/logs/architect_*.log.`**
+  (in the action bar after a brush click; `the server log` where Architect has no log file). Cause: as
+  `SlabSmooth is unavailable`.
 - **A cut top sits on a block with its own top colour at the bottom edge of a selection.** Not an error: nothing
   outside the selection changes, so the block below the edge keeps its colour.
 - **A building made of stone changed shape.** Cause: it is made of a terrain block, and smoothing treats a terrain

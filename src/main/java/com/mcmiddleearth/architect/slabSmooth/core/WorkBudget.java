@@ -33,17 +33,17 @@ public final class WorkBudget {
             return;
         }
         if (Thread.currentThread().isInterrupted()) {
-            throw new TooMuchWork("interrupted");
+            throw new TooMuchWork(TooMuchWork.Limit.INTERRUPTED, "interrupted");
         }
         if (nanoClock.getAsLong() - deadlineNanos > 0) {
-            throw new TooMuchWork("time limit reached");
+            throw new TooMuchWork(TooMuchWork.Limit.TIME, "time limit reached");
         }
     }
 
     /** Throws {@link TooMuchWork} when a pass has more surfaces than allowed. */
     public void checkSurfaces(int surfaces) {
         if (surfaces > maxSurfacesPerPass) {
-            throw new TooMuchWork("more than " + maxSurfacesPerPass + " surfaces in one pass");
+            throw new TooMuchWork(TooMuchWork.Limit.SURFACES, "more than " + maxSurfacesPerPass + " surfaces in one pass");
         }
     }
 }

@@ -4,6 +4,7 @@ import com.fastasyncworldedit.core.internal.exception.FaweException;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.command.tool.BrushTool;
+import com.sk89q.worldedit.command.tool.DistanceWand;
 import com.sk89q.worldedit.command.tool.NavigationWand;
 import com.sk89q.worldedit.command.tool.SelectionWand;
 import com.sk89q.worldedit.command.tool.Tool;
@@ -15,16 +16,17 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Opening an edit, on a LocalSession whose createEditSession throws, with the test's stand-in for FAWE's exception;
@@ -83,93 +85,115 @@ class WorldEditSmoothingTest {
         assertNull(session.getWorldOverride(), "no override was set before, and none is left");
     }
 
-    /** A logger that keeps every record, FINE ones included, and passes none on. */
-    private static Logger keeping(List<LogRecord> records) {
-        Logger log = Logger.getAnonymousLogger();
-        log.setUseParentHandlers(false);
-        log.setLevel(Level.ALL);
-        log.addHandler(new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                records.add(record);
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        });
-        return log;
+    /** The permission nodes a tool asks an actor about when asked whether the actor can use it. */
+    private static List<String> permissionsAskedBy(BrushTool tool) {
+        List<String> asked = new ArrayList<>();
+        Actor actor = (Actor) Proxy.newProxyInstance(WorldEditSmoothingTest.class.getClassLoader(), new Class<?>[] {Actor.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("hasPermission")) {
+                        asked.add((String) args[0]);
+                        return true;
+                    }
+                    throw new AssertionError("unexpected call: " + method.getName());
+                });
+        tool.canUse(actor);
+        return asked;
     }
 
-    /** A session whose getBrushTool gives tool. */
-    private static LocalSession giving(BrushTool tool) {
+    /** A session that keeps tools in a map, and whose getBrushTool fails as FAWE 2.16.1's does: binding must not ask it. */
+    private static LocalSession withoutBrushTool() {
         return new LocalSession() {
+            private final Map<ItemType, Tool> tools = new HashMap<>();
+
+            @Override
+            public Tool getTool(ItemType item) {
+                return tools.get(item);
+            }
+
+            @Override
+            public void setTool(ItemType item, Tool tool) {
+                tools.put(item, tool);
+            }
+
             @Override
             public BrushTool getBrushTool(ItemType item) {
-                return tool;
+                throw new NullPointerException("Cannot invoke \"Actor.hasPermission(String)\" because \"actor\" is null");
             }
         };
     }
 
     // FAWE 2.16.1's getBrushTool(ItemType) asks about a player it doesn't pass on: in a session whose wands it hasn't
-    // set up yet, NavigationWand.canUse(null) throws
+    // set up yet, NavigationWand.canUse(null) throws. getTool and setTool never reach that.
     @Test
-    void aSessionThatIsNotReadyForTheBrushGetsAPlainAnswer() {
-        NullPointerException fawe = new NullPointerException("Cannot invoke \"Actor.hasPermission(String)\" because \"actor\" is null");
-        List<ItemType> asked = new ArrayList<>();
-        LocalSession session = new LocalSession() {
-            @Override
-            public BrushTool getBrushTool(ItemType item) {
-                asked.add(item);
-                throw fawe;
-            }
-        };
-        List<LogRecord> logged = new ArrayList<>();
+    void bindingNeverAsksTheSessionForABrushTool() throws Exception {
+        LocalSession session = withoutBrushTool();
 
-        Refusal refusal = assertThrows(Refusal.class,
-                () -> WorldEditSmoothing.bind(session, FEATHER, 5, null, "architect.slabSmooth.brush", keeping(logged)));
+        WorldEditSmoothing.bind(session, FEATHER, 5, null, "architect.slabSmooth.brush");
 
-        assertEquals("WorldEdit isn't ready for that item yet; try /sls brush again.", refusal.getMessage());
-        assertEquals(List.of(FEATHER), asked);
-        assertEquals(List.of(Level.FINE), logged.stream().map(LogRecord::getLevel).toList(), "one line, at FINE");
-        assertNull(logged.get(0).getThrown(), "without a stack trace");
+        assertTrue(session.getTool(FEATHER) instanceof BrushTool);
     }
 
     @Test
-    void aFailureAfterGetBrushToolStaysAsItIs() {
+    void anItemWithoutABrushGetsANewBrushTool() throws Exception {
+        LocalSession session = withoutBrushTool();
+        Brush brush = (edit, position, pattern, size) -> { };
+
+        WorldEditSmoothing.bind(session, FEATHER, 4, brush, "architect.slabSmooth.brush");
+
+        BrushTool tool = assertInstanceOf(BrushTool.class, session.getTool(FEATHER));
+        assertSame(brush, tool.getBrush());
+        assertEquals(List.of("architect.slabSmooth.brush"), permissionsAskedBy(tool));
+        assertEquals(4.0, tool.getSize());
+    }
+
+    @Test
+    void anItemThatHasABrushToolKeepsIt() throws Exception {
+        LocalSession session = withoutBrushTool();
+        BrushTool tool = new BrushTool("worldedit.brush.sphere");
+        session.setTool(FEATHER, tool);
+        Brush brush = (edit, position, pattern, size) -> { };
+
+        WorldEditSmoothing.bind(session, FEATHER, 4, brush, "architect.slabSmooth.brush");
+
+        assertSame(tool, session.getTool(FEATHER));
+        assertSame(brush, tool.getBrush());
+        assertEquals(List.of("architect.slabSmooth.brush"), permissionsAskedBy(tool));
+        assertEquals(4.0, tool.getSize());
+    }
+
+    @Test
+    void theFarWandIsNotTakenForTheBrush() throws Exception {
+        LocalSession session = withoutBrushTool();
+        DistanceWand far = new DistanceWand();
+        session.setTool(FEATHER, far);
+
+        WorldEditSmoothing.bind(session, FEATHER, 4, null, "architect.slabSmooth.brush");
+
+        BrushTool tool = assertInstanceOf(BrushTool.class, session.getTool(FEATHER));
+        assertNotSame(far, tool);
+    }
+
+    @Test
+    void aFailureWhileBindingStaysAsItIs() throws Exception {
         NullPointerException bug = new NullPointerException("test: not the session's");
+        LocalSession session = withoutBrushTool();
         BrushTool tool = new BrushTool("worldedit.brush.sphere") {
             @Override
             public void setBrush(Brush brush, String permission) {
                 throw bug;
             }
         };
-        List<LogRecord> logged = new ArrayList<>();
+        session.setTool(FEATHER, tool);
 
         assertSame(bug, assertThrows(NullPointerException.class,
-                () -> WorldEditSmoothing.bind(giving(tool), FEATHER, 5, null, "architect.slabSmooth.brush", keeping(logged))));
-        assertEquals(List.of(), logged);
-    }
-
-    @Test
-    void theBrushGoesOnTheItemsToolWithItsRadius() throws Exception {
-        BrushTool tool = new BrushTool("worldedit.brush.sphere");
-        Brush brush = (edit, position, pattern, size) -> { };
-
-        WorldEditSmoothing.bind(giving(tool), FEATHER, 4, brush, "architect.slabSmooth.brush", keeping(new ArrayList<>()));
-
-        assertSame(brush, tool.getBrush());
-        assertEquals(4.0, tool.getSize());
+                () -> WorldEditSmoothing.bind(session, FEATHER, 5, null, "architect.slabSmooth.brush")));
     }
 
     @Test
     void theWandsAreNamedAsTheRefusalNamesThem() {
         assertEquals("WorldEdit wand", WorldEditSmoothing.wandOf(new SelectionWand()));
         assertEquals("WorldEdit navigation wand", WorldEditSmoothing.wandOf(new NavigationWand()));
+        assertEquals("WorldEdit far wand", WorldEditSmoothing.wandOf(new DistanceWand()));
         assertNull(WorldEditSmoothing.wandOf(new BrushTool("worldedit.brush.sphere")));
         assertNull(WorldEditSmoothing.wandOf(null));
     }
