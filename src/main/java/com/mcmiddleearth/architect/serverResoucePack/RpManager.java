@@ -113,7 +113,15 @@ public class RpManager {
                     int counter = 10;
                     @Override
                     public void run() {
-                        RpRegion region = RpRegion.loadFromMap((Map<String,Object>)section.getValues(true));
+                        RpRegion region;
+                        try {
+                            region = RpRegion.loadFromMap((Map<String,Object>)section.getValues(true));
+                        } catch (RuntimeException ex) { // trying again wouldn't help
+                            Log.error("RP region file " + file.getName() + " is damaged, so its region isn't loaded", ex);
+                            regionsLoading--;
+                            cancel();
+                            return;
+                        }
                         if(region!=null) {
                             DevUtil.log("loaded region: "+region.getName());
                             addRegion(region);  

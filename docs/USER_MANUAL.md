@@ -1957,7 +1957,8 @@ world. `/rp check`, the release commands and region switching keep working.
 
 - After a restart or `/architect reload`, regions come back after about 10 seconds. Until then `/rp list`, `/rp edit` and
   `/rp remove` answer `The RP regions are still being loaded. Try again in a few seconds.` Players keep the pack they have.
-- Each region is a file: `plugins/MCME-Architect/regions/<name>.reg`.
+- Each region is a file: `plugins/MCME-Architect/regions/<name>.reg`. When a file is damaged, its region isn't loaded, and
+  Architect's log names the file.
 - Error replies of `/rp` point to Architect's own log, in `plugins/MCME-Architect/logs/`.
 
 ---

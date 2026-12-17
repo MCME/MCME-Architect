@@ -283,6 +283,27 @@ class RpRegionCommandTest {
         }
     }
 
+    // A file that can't be read never becomes a region. Neither does one without the section Architect writes.
+    @Test
+    void aDamagedRegionFileIsNamedInTheLogAndNotWaitedFor() throws Exception {
+        File damaged = file("Edoras"), empty = file("Moria");
+        Files.writeString(damaged.toPath(), "rpRegion:\n  name: Edoras\n");
+        Files.writeString(empty.toPath(), "");
+        try {
+            RpManager.init();
+
+            server.getScheduler().performTicks(200 + 10 * 20);
+
+            assertEquals(1, matching(answersTo(player(REGIONS), "rp list"), "There are no RP regions").size(), "not loading");
+            for (String name : List.of("Edoras.reg", "Moria.reg")) {
+                assertEquals(1, log.stream().filter(line -> line.contains(name)).count(), name + ", named once in " + log);
+            }
+        } finally {
+            Files.deleteIfExists(damaged.toPath());
+            Files.deleteIfExists(empty.toPath());
+        }
+    }
+
     @Test
     void aClickOnARegionInTheListOpensItsEditor() {
         region("Edoras", cuboid());
